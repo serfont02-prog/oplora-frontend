@@ -4,10 +4,13 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Users, TrendingUp, CreditCard, UserCheck } from 'lucide-react';
 
+// ⭐ Tipos de acceso de los planes de nov 2026 (los calcula el servidor)
 const SUSCRIPCION_COLORS: Record<string, { bg: string; color: string; label: string }> = {
-  gratuito: { bg: '#F3F4F6', color: '#6B7280', label: 'Gratuito' },
-  esencial: { bg: '#E6F1FB', color: '#185FA5', label: 'Esencial' },
-  profesional: { bg: '#EEEDFE', color: '#3C3489', label: 'Profesional' },
+  pago: { bg: '#E8F5E9', color: '#15803d', label: 'OPLORA (pago)' },
+  regalo: { bg: '#EEEDFE', color: '#3C3489', label: 'Regalado' },
+  prueba: { bg: '#E6F1FB', color: '#185FA5', label: 'Prueba' },
+  gratis: { bg: '#F3F4F6', color: '#6B7280', label: 'Gratis (Tema 1)' },
+  admin: { bg: '#FEF3C7', color: '#92400E', label: 'Admin' },
 };
 
 
@@ -70,7 +73,7 @@ export default function EstadisticasAdminPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '1.5rem' }}>
           {[
             { icon: Users, label: 'Usuarios totales', value: stats?.total ?? 0, color: '#3b82f6', bg: '#eff6ff' },
-            { icon: CreditCard, label: 'De pago (Esencial + Profesional)', value: stats?.conSuscripcion ?? 0, color: '#15803d', bg: '#f0fdf4' },
+            { icon: CreditCard, label: 'De pago (OPLORA)', value: stats?.conSuscripcion ?? 0, color: '#15803d', bg: '#f0fdf4' },
             { icon: UserCheck, label: 'Conversión a pago', value: `${tasaConversion}%`, color: '#8b5cf6', bg: '#f5f3ff' },
             { icon: TrendingUp, label: 'Activos últimos 7 días', value: stats?.activos7dias ?? 0, color: '#f97316', bg: '#fff7ed' },
           ].map(({ icon: Icon, label, value, color, bg }) => (
@@ -113,7 +116,7 @@ export default function EstadisticasAdminPage() {
 
           {/* Por suscripción */}
           <div style={{ background: 'white', border: '1px solid #f3f4f6', borderRadius: '12px', padding: '1rem' }}>
-            <div style={{ fontSize: '13px', fontWeight: 500, color: '#111827', marginBottom: '1rem' }}>Por suscripción</div>
+            <div style={{ fontSize: '13px', fontWeight: 500, color: '#111827', marginBottom: '1rem' }}>Por tipo de acceso</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {(stats?.porSuscripcion ?? []).map((p: any) => {
                 const config = SUSCRIPCION_COLORS[p.suscripcion] ?? { bg: '#f3f4f6', color: '#6b7280', label: p.suscripcion };
@@ -178,12 +181,12 @@ export default function EstadisticasAdminPage() {
                     <div style={{ fontSize: '11px', color: '#9ca3af' }}>{u.email}</div>
                   </td>
                   <td style={{ padding: '10px 12px' }}>
-                    {u.suscripcion ? (
-                      <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '20px', background: SUSCRIPCION_COLORS[u.suscripcion]?.bg ?? '#f3f4f6', color: SUSCRIPCION_COLORS[u.suscripcion]?.color ?? '#6b7280', fontWeight: 500 }}>
-                        {SUSCRIPCION_COLORS[u.suscripcion]?.label ?? u.suscripcion}
+                    {u.acceso?.motivo ? (
+                      <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '20px', background: SUSCRIPCION_COLORS[u.acceso.motivo]?.bg ?? '#f3f4f6', color: SUSCRIPCION_COLORS[u.acceso.motivo]?.color ?? '#6b7280', fontWeight: 500 }}>
+                        {SUSCRIPCION_COLORS[u.acceso.motivo]?.label ?? u.acceso.motivo}
                       </span>
                     ) : (
-                      <span style={{ fontSize: '11px', color: '#9ca3af' }}>Sin suscripción</span>
+                      <span style={{ fontSize: '11px', color: '#9ca3af' }}>—</span>
                     )}
                   </td>
                   <td style={{ padding: '10px 12px', fontSize: '11px', color: '#9ca3af', textAlign: 'right' }}>

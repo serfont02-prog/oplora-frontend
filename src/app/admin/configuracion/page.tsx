@@ -6,8 +6,8 @@ import { api } from '@/lib/api';
 import { Save } from 'lucide-react';
 import { BG_NEUTRAL } from '@/styles/tokens';
 
+// ⭐ Quitada la pestaña «Planes y límites»: con el plan único de nov 2026 no hay cupos que configurar
 const TABS = [
-  { key: 'limites_planes', label: 'Planes y límites' },
   { key: 'niveles_estudio', label: 'Niveles de estudio' },
   { key: 'puntos_acciones', label: 'Puntos por acción' },
 ];
@@ -15,7 +15,7 @@ const TABS = [
 const PLANES = ['gratuito', 'esencial', 'profesional'];
 
 export default function ConfiguracionPage() {
-  const [tab, setTab] = useState('limites_planes');
+  const [tab, setTab] = useState('niveles_estudio');
   const [guardado, setGuardado] = useState(false);
   const queryClient = useQueryClient();
 

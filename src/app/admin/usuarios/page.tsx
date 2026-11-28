@@ -8,13 +8,28 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Search, X } from 'lucide-react';
 
-const SUSCRIPCIONES = ['gratuito', 'esencial', 'profesional'];
-
-const SUSCRIPCION_COLORS: Record<string, { bg: string; color: string }> = {
-  gratuito: { bg: '#F3F4F6', color: '#6B7280' },
-  esencial: { bg: '#E6F1FB', color: '#185FA5' },
-  profesional: { bg: '#EEEDFE', color: '#3C3489' },
+// ⭐ Planes de nov 2026: un solo plan (OPLORA). El tipo de acceso de cada usuario lo calcula el
+// servidor (acceso.motivo). Desde aquí el admin solo puede regalar o quitar el acceso: en la base
+// de datos se guarda como suscripcion = 'profesional' (regalo) o 'gratuito' (sin regalo).
+const TIPOS_ACCESO: Record<string, { label: string; bg: string; color: string }> = {
+  pago: { label: 'OPLORA (pago)', bg: '#E8F5E9', color: '#15803d' },
+  regalo: { label: 'Regalado', bg: '#EEEDFE', color: '#3C3489' },
+  prueba: { label: 'Prueba', bg: '#E6F1FB', color: '#185FA5' },
+  gratis: { label: 'Gratis (Tema 1)', bg: '#F3F4F6', color: '#6B7280' },
+  admin: { label: 'Admin', bg: '#FEF3C7', color: '#92400E' },
 };
+const OPCIONES_REGALO: [string, string][] = [['gratuito', 'Sin regalo'], ['profesional', 'Acceso regalado']];
+const normalizarRegalo = (s?: string | null) => (s && s !== 'gratuito' ? 'profesional' : 'gratuito');
+
+function detalleAcceso(a: any): string {
+  if (!a) return '—';
+  const f = (d?: string | null) => (d ? new Date(d).toLocaleDateString('es-ES') : '');
+  if (a.motivo === 'pago') return `OPLORA de pago hasta el ${f(a.accesoHasta)}${a.renovacionAutomatica ? ' (se renueva solo)' : ''}`;
+  if (a.motivo === 'prueba') return `En prueba gratuita hasta el ${f(a.pruebaHasta)}`;
+  if (a.motivo === 'regalo') return 'Acceso completo regalado';
+  if (a.motivo === 'admin') return 'Administrador (acceso completo)';
+  return a.pruebaHasta ? `Gratis, solo el Tema 1 (la prueba acabó el ${f(a.pruebaHasta)})` : 'Gratis, solo el Tema 1';
+}
 
 const POR_PAGINA = 50;
 
@@ -82,7 +97,7 @@ export default function UsuariosAdminPage() {
     const q = search.trim().toLowerCase();
     const lista = (usuarios as any[]).filter((u) => {
       const matchSearch = !q || [u.email, u.nick, u.nombre, u.apellidos].some((v) => v?.toLowerCase().includes(q));
-      const matchPlan = !filtroSuscripcion || u.suscripcion === filtroSuscripcion;
+      const matchPlan = !filtroSuscripcion || u.acceso?.motivo === filtroSuscripcion;
       const matchEstado = !filtroEstado || (filtroEstado === 'activo' ? u.activo : !u.activo);
       const matchOpo = !filtroOposicion || u.oposicion?.id === filtroOposicion;
       return matchSearch && matchPlan && matchEstado && matchOpo;
@@ -101,8 +116,9 @@ export default function UsuariosAdminPage() {
   const visibles = filtrados.slice(paginaActual * POR_PAGINA, (paginaActual + 1) * POR_PAGINA);
 
   const desactivados = (usuarios as any[]).filter((u) => !u.activo).length;
-  const dePago = (usuarios as any[]).filter((u) => u.suscripcion && u.suscripcion !== 'gratuito').length;
-  const planSel = sel?.suscripcion ?? 'gratuito';
+  const dePago = (usuarios as any[]).filter((u) => u.acceso?.motivo === 'pago').length;
+  const enPrueba = (usuarios as any[]).filter((u) => u.acceso?.motivo === 'prueba').length;
+  const planSel = normalizarRegalo(sel?.suscripcion);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -111,7 +127,7 @@ export default function UsuariosAdminPage() {
       <div style={{ padding: '16px 24px', borderBottom: '1px solid #f3f4f6', background: 'white' }}>
         <div style={{ fontSize: '15px', fontWeight: 600, color: '#111827' }}>Usuarios</div>
         <div style={{ fontSize: '12px', color: '#9ca3af', marginTop: 2 }}>
-          {usuarios.length} registrados · {dePago} de pago · {desactivados} desactivados
+          {usuarios.length} registrados · {dePago} de pago · {enPrueba} en prueba · {desactivados} desactivados
         </div>
       </div>
 
@@ -133,8 +149,8 @@ export default function UsuariosAdminPage() {
           <option value="desactivado">Desactivadas</option>
         </select>
         <select value={filtroSuscripcion} onChange={(e) => { setFiltroSuscripcion(e.target.value); setPagina(0); }} style={select}>
-          <option value="">Todos los planes</option>
-          {SUSCRIPCIONES.map((s) => <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
+          <option value="">Todos los accesos</option>
+          {Object.entries(TIPOS_ACCESO).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}
         </select>
         <select value={filtroOposicion} onChange={(e) => { setFiltroOposicion(e.target.value); setPagina(0); }} style={{ ...select, maxWidth: 240 }}>
           <option value="">Todas las oposiciones</option>
@@ -184,8 +200,8 @@ export default function UsuariosAdminPage() {
                     {u.oposicion ? <>{u.oposicion.nombre}{u.convocatoria?.anyo ? <span style={{ color: '#9ca3af' }}> · {u.convocatoria.anyo}</span> : null}</> : <span style={{ color: '#9ca3af' }}>—</span>}
                   </td>
                   <td style={td}>
-                    <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 20, fontWeight: 500, background: SUSCRIPCION_COLORS[u.suscripcion]?.bg ?? '#f3f4f6', color: SUSCRIPCION_COLORS[u.suscripcion]?.color ?? '#6b7280' }}>
-                      {(u.suscripcion ?? 'gratuito').charAt(0).toUpperCase() + (u.suscripcion ?? 'gratuito').slice(1)}
+                    <span title={detalleAcceso(u.acceso)} style={{ fontSize: 11, padding: '3px 8px', borderRadius: 20, fontWeight: 500, background: TIPOS_ACCESO[u.acceso?.motivo]?.bg ?? '#f3f4f6', color: TIPOS_ACCESO[u.acceso?.motivo]?.color ?? '#6b7280' }}>
+                      {TIPOS_ACCESO[u.acceso?.motivo]?.label ?? '—'}
                     </span>
                   </td>
                   <td style={td}>{u.nivel} · {nombreNivel(u.nivel)}</td>
@@ -194,7 +210,7 @@ export default function UsuariosAdminPage() {
                   <td style={{ ...td, fontSize: 12, color: '#9ca3af' }}>{new Date(u.creadoEn).toLocaleDateString('es-ES')}</td>
                   <td style={td}>
                     <button
-                      onClick={() => { setSel(u); setNuevaSuscripcion(u.suscripcion ?? 'gratuito'); setError(null); }}
+                      onClick={() => { setSel(u); setNuevaSuscripcion(normalizarRegalo(u.suscripcion)); setError(null); }}
                       style={{ fontSize: 11, color: '#374151', background: '#f3f4f6', border: 'none', borderRadius: 6, padding: '5px 10px', cursor: 'pointer', fontWeight: 500 }}
                     >
                       Gestionar
@@ -250,18 +266,21 @@ export default function UsuariosAdminPage() {
               Registro: {new Date(sel.creadoEn).toLocaleString('es-ES')}
             </div>
 
-            <div style={{ fontSize: 12, fontWeight: 500, color: '#6b7280', marginBottom: 6 }}>Plan</div>
-            <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-              {SUSCRIPCIONES.map((s) => (
+            <div style={{ fontSize: 12, fontWeight: 500, color: '#6b7280', marginBottom: 4 }}>Acceso</div>
+            <div style={{ fontSize: 12, color: '#111827', marginBottom: 10 }}>{detalleAcceso(sel.acceso)}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: '#6b7280', marginBottom: 6 }}>Regalar acceso completo</div>
+            <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
+              {OPCIONES_REGALO.map(([s, label]) => (
                 <button
                   key={s}
                   onClick={() => setNuevaSuscripcion(s)}
                   style={{ flex: 1, padding: 7, borderRadius: 8, fontSize: 12, fontWeight: 500, cursor: 'pointer', border: nuevaSuscripcion === s ? '1px solid #111827' : '1px solid #e5e7eb', background: nuevaSuscripcion === s ? '#111827' : 'white', color: nuevaSuscripcion === s ? 'white' : '#6b7280' }}
                 >
-                  {s.charAt(0).toUpperCase() + s.slice(1)}
+                  {label}
                 </button>
               ))}
             </div>
+            <div style={{ fontSize: 11, color: '#9ca3af', marginBottom: 12 }}>El regalo da acceso a todo sin pagar y no caduca hasta que lo quites. No afecta a lo que el usuario haya pagado.</div>
 
             {error && <div style={{ fontSize: 12, color: '#dc2626', marginBottom: 8 }}>{error}</div>}
 
@@ -270,7 +289,7 @@ export default function UsuariosAdminPage() {
               disabled={cambiarSuscripcion.isPending || nuevaSuscripcion === planSel}
               style={{ width: '100%', padding: 10, background: '#111827', color: 'white', border: 'none', borderRadius: 9, fontSize: 13, fontWeight: 500, cursor: 'pointer', opacity: cambiarSuscripcion.isPending || nuevaSuscripcion === planSel ? 0.5 : 1 }}
             >
-              {cambiarSuscripcion.isPending ? 'Guardando…' : 'Guardar plan'}
+              {cambiarSuscripcion.isPending ? 'Guardando…' : 'Guardar'}
             </button>
 
             {sel.rol !== 'admin' && (sel.activo ? (

@@ -54,7 +54,6 @@ async function prepararFoto(file: File): Promise<Blob> {
   }
 }
 
-const PLAN: Record<string, string> = { gratuito: 'Gratuito', esencial: 'Esencial', profesional: 'Profesional' };
 
 function Seccion({ titulo, derecha, children }: { titulo: string; derecha?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -112,7 +111,13 @@ export default function PerfilPage() {
     ? Math.max(0, Math.min(100, Math.round(((puntos - nivelActual.puntosMin) / (nivelSiguiente.puntosMin - nivelActual.puntosMin)) * 100)))
     : 100;
   const puntosParaSiguiente = nivelSiguiente ? Math.max(0, nivelSiguiente.puntosMin - puntos) : 0;
-  const plan = PLAN[usuario.suscripcion ?? 'gratuito'] ?? 'Gratuito';
+  // ⭐ Etiqueta bajo el nombre según el acceso real (ya no existen Esencial ni Profesional)
+  const etiquetaAcceso = !acceso ? null
+    : acceso.motivo === 'admin' ? 'Admin'
+    : acceso.motivo === 'pago' || acceso.motivo === 'regalo' ? 'OPLORA'
+    : acceso.motivo === 'prueba' ? 'Prueba gratuita'
+    : 'Gratis · Tema 1';
+  const accesoGratis = acceso?.motivo === 'gratis';
   const textoAcceso = !acceso ? 'Ver OPLORA'
     : acceso.motivo === 'pago' ? `OPLORA activo hasta el ${new Date(acceso.accesoHasta!).toLocaleDateString('es-ES')}`
     : acceso.motivo === 'prueba' ? `Prueba gratuita · quedan ${diasHasta(acceso.pruebaHasta)} días`
@@ -188,9 +193,11 @@ export default function PerfilPage() {
             <div style={{ fontSize: 17, fontWeight: 700, color: TEXT_PRIMARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{usuario.nombre}</div>
             {usuario.nick && <div style={{ fontSize: 13, color: TEXT_SECONDARY, fontWeight: 600 }}>@{usuario.nick}</div>}
             <div style={{ fontSize: 12, color: TEXT_MUTED, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{usuario.email}</div>
-            <span style={{ display: 'inline-block', marginTop: 6, fontSize: 11, fontWeight: 700, padding: '2px 9px', borderRadius: 999, background: plan === 'Gratuito' ? 'var(--hx-f1f5f9)' : 'var(--hx-eaf0ff)', color: plan === 'Gratuito' ? TEXT_SECONDARY : AZUL }}>
-              Plan {plan}
+            {etiquetaAcceso && (
+            <span style={{ display: 'inline-block', marginTop: 6, fontSize: 11, fontWeight: 700, padding: '2px 9px', borderRadius: 999, background: accesoGratis ? 'var(--hx-f1f5f9)' : 'var(--hx-eaf0ff)', color: accesoGratis ? TEXT_SECONDARY : AZUL }}>
+              {etiquetaAcceso}
             </span>
+            )}
           </div>
         </div>
 
@@ -267,7 +274,6 @@ export default function PerfilPage() {
             titulo="Mi oposición" sub={usuario.oposicionActiva?.nombre ?? 'Elige tu oposición'}
             onClick={() => router.push(usuario.oposicionActiva?.id ? `/app/oposicion/${usuario.oposicionActiva.id}/ajustes` : '/app/onboarding/oposicion')}
           />
-          {/* ⭐ Antes decía "Plan Profesional" para cualquier plan de pago, también el Esencial */}
           <Fila
             Icon={CreditCard} color="var(--hx-4d7c0f)" bg="var(--hx-f3fae9)"
             titulo="Mi suscripción" sub={textoAcceso}

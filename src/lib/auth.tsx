@@ -54,7 +54,7 @@ interface Usuario {
   };
 
   // Suscripción del usuario
-  suscripcion?: string;    // "gratuito" | "esencial" | "profesional"
+  suscripcion?: string;    // "gratuito", o distinto si el admin ha regalado el acceso (ver lib/acceso.ts)
 }
 
 

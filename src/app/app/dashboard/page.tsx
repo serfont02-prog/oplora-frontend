@@ -50,14 +50,6 @@ const getIconoAdministracion = (tipo: string) => {
   }
 };
 
-const getSuscripcionLabel = (suscripcion: string) => {
-  switch (suscripcion) {
-    case 'gratuito': return 'Gratuito';
-    case 'esencial': return 'Esencial';
-    case 'profesional': return 'Profesional';
-    default: return 'Suscripción';
-  }
-};
 
 /* -------------------------------------------------------
    COMPONENTE PRINCIPAL
