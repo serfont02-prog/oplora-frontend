@@ -27,8 +27,26 @@ const DESTACADO_CONFIG: Record<string, { bg: string; border: string; color: stri
   'REGLA DE EXAMEN': { bg: 'var(--hx-fef9e7)', border: 'var(--hx-fde68a)', color: 'var(--hx-92400e)', Icono: Lightbulb, label: 'Idea clave' },
   ESQUEMA: { bg: 'var(--hx-f3fbf5)', border: 'var(--hx-bbf0cb)', color: 'var(--hx-15803d)', Icono: Network, label: 'Esquema' },
   'TRAMPA DE EXAMEN': { bg: 'var(--hx-fef2f2)', border: 'var(--hx-fca5a5)', color: 'var(--hx-dc2626)', Icono: AlertTriangle, label: 'Trampa de examen' },
-  'PREGUNTA FRECUENTE': { bg: 'var(--hx-fff7ed)', border: 'var(--hx-fed7aa)', color: 'var(--hx-c2410c)', Icono: HelpCircle, label: 'Pregunta de examen' },
+  // ⭐ El rótulo de las cajas de pregunta depende de su origen (ver rotuloPregunta); este es el neutro.
+  'PREGUNTA FRECUENTE': { bg: 'var(--hx-fff7ed)', border: 'var(--hx-fed7aa)', color: 'var(--hx-c2410c)', Icono: HelpCircle, label: 'Pregunta' },
 };
+
+// ⭐ Rótulo de una caja de pregunta según su origen. Los campos `origenPregunta` y `aniosExamen`
+// los pone el clasificador (o la migración) solo cuando el enunciado lleva un prefijo explícito
+// («(Examen AAAA)», «(Pregunta tipo test)»). Sin ellos (apuntes antiguos o sin prefijo) el origen
+// es desconocido y se muestra el rótulo neutro «Pregunta»: nunca se atribuye a un examen sin pruebas.
+function rotuloPregunta(bloque: { origenPregunta?: unknown; aniosExamen?: unknown }): string {
+  const anios: string[] = Array.isArray(bloque?.aniosExamen)
+    ? bloque.aniosExamen.filter((a: unknown) => typeof a === 'number' && Number.isFinite(a)).map(String)
+    : [];
+  if (bloque?.origenPregunta === 'oficial' && anios.length > 0) {
+    return anios.length === 1
+      ? `Pregunta oficial · Examen ${anios[0]}`
+      : `Pregunta oficial · Exámenes ${anios.slice(0, -1).join(', ')} y ${anios[anios.length - 1]}`;
+  }
+  if (bloque?.origenPregunta === 'oplora') return 'Pregunta Oplora';
+  return DESTACADO_CONFIG['PREGUNTA FRECUENTE'].label;
+}
 
 // ⭐ Filtros de la barra fija: cada chip muestra/oculta un tipo de caja. Los ejemplos forman
 // parte de la explicación y se muestran siempre.
@@ -600,13 +618,14 @@ const updateProgreso = () => {
           const filtro = filtroDeTitulo(bloque.titulo);
           if (filtro && !filtrosCajas[filtro]) return null;
           const cfg = DESTACADO_CONFIG[bloque.titulo] ?? DESTACADO_CONFIG.IDEA;
+          const rotulo = bloque.titulo === 'PREGUNTA FRECUENTE' ? rotuloPregunta(bloque) : cfg.label;
           return (
             <div key={bloque.id} style={{
               background: cfg.bg, border: `1px solid ${cfg.border}`, borderRadius: 16,
               padding: '14px 16px', marginBottom: 16, marginTop: 18,
             }}>
               <div style={{ fontSize: 11, fontWeight: 800, color: cfg.color, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'flex', alignItems: 'center', gap: 6 }}>
-                <cfg.Icono size={14} /> {cfg.label}
+                <cfg.Icono size={14} /> {rotulo}
               </div>
               {bloque.contenido.map((c: any, i: number) => {
                 if (c.tipo !== 'parrafo') return null;

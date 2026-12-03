@@ -1,7 +1,7 @@
 'use client';
 
 // ⭐ OPLORA (planes de nov 2026): un único plan con todo y sin límites diarios.
-//  · Prueba de 5 días sin tarjeta; después, gratis el Tema 1 de cada oposición.
+//  · Prueba de 5 días sin tarjeta; después, gratis el Tema 1 de su oposición (dic 2026: solo la activa).
 //  · Pago único por periodo (1, 6 o 12 meses) con tarjeta o Bizum, sin renovación automática.
 //  · O mensual con renovación automática (tarjeta), cancelable desde el portal de Stripe.
 
@@ -143,7 +143,7 @@ function Suscripciones() {
               ? `Se renueva cada mes. Próximo cobro alrededor del ${fechaLarga(acceso?.accesoHasta)}.`
               : `Hasta el ${fechaLarga(acceso?.accesoHasta)}. No se renueva sola: te avisaremos antes.`)}
             {motivo === 'prueba' && `Tienes todo desbloqueado hasta el ${fechaLarga(acceso?.pruebaHasta)}. Sin tarjeta y sin compromiso.`}
-            {motivo === 'gratis' && `Sigues teniendo gratis el Tema ${TEMA_GRATIS} de cada oposición. Con OPLORA, todo lo demás.`}
+            {motivo === 'gratis' && `Sigues teniendo gratis el Tema ${TEMA_GRATIS} de tu oposición. Con OPLORA, todo lo demás.`}
           </div>
           {motivo === 'pago' && acceso?.renovacionAutomatica && (
             <button onClick={() => portal.mutate()} disabled={portal.isPending}

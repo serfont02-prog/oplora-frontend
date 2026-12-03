@@ -21,6 +21,18 @@ const TIPOS_ACCESO: Record<string, { label: string; bg: string; color: string }>
 const OPCIONES_REGALO: [string, string][] = [['gratuito', 'Sin regalo'], ['profesional', 'Acceso regalado']];
 const normalizarRegalo = (s?: string | null) => (s && s !== 'gratuito' ? 'profesional' : 'gratuito');
 
+/** ⭐ Estado del cambio de oposición (dic 2026), para el panel «Gestionar». */
+function detalleCambioOposicion(c: any): string {
+  if (!c) return '—';
+  const f = (d?: string | null) => (d ? new Date(d).toLocaleDateString('es-ES') : '');
+  if (c.motivo === 'admin') return 'Administrador: sin límite';
+  if (c.motivo === 'prueba') return `Cambios libres hasta el ${f(c.cambiosLibresHasta)}`;
+  if (c.motivo === 'gratis') return 'Puede cambiar (le queda el cambio gratis)';
+  if (c.motivo === 'desbloqueado') return 'Puede cambiar (desbloqueado por el admin)';
+  if (c.motivo === 'plazo') return 'Puede cambiar';
+  return `No puede cambiar hasta el ${f(c.disponibleEl)}`;
+}
+
 function detalleAcceso(a: any): string {
   if (!a) return '—';
   const f = (d?: string | null) => (d ? new Date(d).toLocaleDateString('es-ES') : '');
@@ -86,6 +98,8 @@ export default function UsuariosAdminPage() {
   });
   const desactivar = useMutation({ mutationFn: async (id: string) => api.patch(`/usuarios/${id}/desactivar`), ...alTerminar });
   const reactivar = useMutation({ mutationFn: async (id: string) => api.patch(`/usuarios/${id}/activar`), ...alTerminar });
+  // ⭐ Permitir un cambio de oposición antes de los 30 días (se gasta al usarlo)
+  const desbloquearCambio = useMutation({ mutationFn: async (id: string) => api.patch(`/usuarios/${id}/desbloquear-cambio-oposicion`), ...alTerminar });
 
   const oposiciones = useMemo(() => {
     const m = new Map<string, string>();
@@ -268,6 +282,19 @@ export default function UsuariosAdminPage() {
 
             <div style={{ fontSize: 12, fontWeight: 500, color: '#6b7280', marginBottom: 4 }}>Acceso</div>
             <div style={{ fontSize: 12, color: '#111827', marginBottom: 10 }}>{detalleAcceso(sel.acceso)}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: '#6b7280', marginBottom: 4 }}>Cambio de oposición</div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12 }}>
+              <div style={{ fontSize: 12, color: '#111827' }}>{detalleCambioOposicion(sel.cambioOposicion)}</div>
+              {sel.cambioOposicion?.motivo === 'espera' && (
+                <button
+                  onClick={() => desbloquearCambio.mutate(sel.id)}
+                  disabled={desbloquearCambio.isPending}
+                  style={{ flexShrink: 0, fontSize: 11, color: '#374151', background: '#f3f4f6', border: 'none', borderRadius: 6, padding: '5px 10px', cursor: 'pointer', fontWeight: 500 }}
+                >
+                  {desbloquearCambio.isPending ? 'Desbloqueando…' : 'Permitir un cambio ya'}
+                </button>
+              )}
+            </div>
             <div style={{ fontSize: 12, fontWeight: 500, color: '#6b7280', marginBottom: 6 }}>Regalar acceso completo</div>
             <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
               {OPCIONES_REGALO.map(([s, label]) => (

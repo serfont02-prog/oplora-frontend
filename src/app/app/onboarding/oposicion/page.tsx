@@ -7,6 +7,8 @@
 //   para no llevar al usuario a un "no hay oposiciones" al final.
 // - Al cambiar de oposición (Ajustes) no se ofrece la que ya tienes: antes se podía "cambiar" a la misma.
 // - El "mapa" de comunidades era una nube de puntos difícil de tocar en móvil: ahora es una lista.
+// - ⭐ Dic 2026: una sola oposición por usuario. Al cambiar se explican las reglas (5 días libres,
+//   un cambio gratis, luego uno cada 30 días) y se pide confirmación antes de cambiar.
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -76,6 +78,14 @@ function OnboardingOposicionPage() {
   const [ccaa, setCcaa] = useState<string | null>(null);
   const [guardando, setGuardando] = useState<string | null>(null);
   const [error, setError] = useState('');
+  // ⭐ Reglas de cambio de oposición (solo en modo cambio)
+  const [estadoCambio, setEstadoCambio] = useState<EstadoCambio | null>(null);
+  const [confirmar, setConfirmar] = useState<Oposicion | null>(null);
+  useEffect(() => {
+    if (!modoCambio) return;
+    api.get('/usuarios/cambio-oposicion').then((r) => setEstadoCambio(r.data)).catch(() => setEstadoCambio(null));
+  }, [modoCambio]);
+  const bloqueadoCambio = modoCambio && estadoCambio?.puede === false;
 
   const cargar = () => {
     setErrorCarga(false);
@@ -126,7 +136,15 @@ function OnboardingOposicionPage() {
     resultado: base.length === 1 ? 'Hemos encontrado tu oposición' : base.length > 1 ? 'Elige tu oposición' : 'Sin resultados',
   };
 
+  // En modo cambio se pide confirmación antes de cambiar
+  const elegir = (id: string) => {
+    if (!modoCambio) return seleccionar(id);
+    const o = (oposiciones ?? []).find((x) => x.id === id);
+    if (o) setConfirmar(o);
+  };
+
   const seleccionar = async (id: string) => {
+    setConfirmar(null);
     setGuardando(id);
     setError('');
     try {
@@ -244,7 +262,7 @@ function OnboardingOposicionPage() {
               </div>
               {error && <div style={{ marginTop: 12 }}><AvisoAuth>{error}</AvisoAuth></div>}
               <div style={{ marginTop: 12 }}>
-                <BotonAuth type="button" onClick={() => seleccionar(base[0].id)} cargando={guardando === base[0].id} textoCargando="Guardando…">
+                <BotonAuth type="button" onClick={() => elegir(base[0].id)} cargando={guardando === base[0].id} textoCargando="Guardando…">
                   Esta es mi oposición
                 </BotonAuth>
               </div>
@@ -263,7 +281,7 @@ function OnboardingOposicionPage() {
                     seleccionada={guardando === o.id}
                     atenuada={!!guardando && guardando !== o.id}
                     disabled={!!guardando}
-                    onClick={() => seleccionar(o.id)}
+                    onClick={() => elegir(o.id)}
                   />
                 ))}
               </ListaOpciones>
@@ -310,8 +328,30 @@ function OnboardingOposicionPage() {
               </div>
             </div>
           )}
-          <div style={{ background: 'var(--c-superficie)', borderRadius: 20, boxShadow: SOMBRA, padding: 16 }}>{contenido}</div>
+          {estadoCambio && <AvisoReglasCambio estado={estadoCambio} onSoporte={() => router.push('/app/soporte')} />}
+          {!bloqueadoCambio && (
+            <div style={{ background: 'var(--c-superficie)', borderRadius: 20, boxShadow: SOMBRA, padding: 16 }}>{contenido}</div>
+          )}
         </div>
+
+        {confirmar && (
+          <div onClick={() => setConfirmar(null)} style={{ position: 'fixed', inset: 0, background: 'var(--c-overlay)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 60 }}>
+            <div onClick={(e) => e.stopPropagation()} style={{ background: 'var(--c-superficie)', border: '1px solid var(--c-borde)', borderRadius: '22px 22px 0 0', padding: '1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom))', width: '100%', maxWidth: 520 }}>
+              <div style={{ fontSize: 16, fontWeight: 700, color: TEXT_PRIMARY, lineHeight: 1.35 }}>¿Cambiar a {confirmar.nombre}?</div>
+              <ul style={{ margin: '12px 0 16px', paddingLeft: 18, fontSize: 13, color: TEXT_SECONDARY, lineHeight: 1.55 }}>
+                <li>Tu progreso en {actual?.nombre ?? 'tu oposición actual'} se guarda por si vuelves.</li>
+                <li>Mientras tanto, esa oposición queda en pausa: sin avisos, liga ni duelos. Los duelos pendientes se cancelan.</li>
+                {estadoCambio && <li>{textoConsecuencia(estadoCambio)}</li>}
+              </ul>
+              <BotonAuth type="button" onClick={() => seleccionar(confirmar.id)} cargando={guardando === confirmar.id} textoCargando="Cambiando…">
+                Cambiar de oposición
+              </BotonAuth>
+              <div style={{ marginTop: 8 }}>
+                <BotonAuth type="button" variante="secundario" onClick={() => setConfirmar(null)}>Cancelar</BotonAuth>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -320,6 +360,49 @@ function OnboardingOposicionPage() {
     <PantallaOnboarding paso={2} atras="/app/onboarding/objetivo" titulo="Elige tu oposición" subtitulo="Te ayudamos a encontrarla en unos pocos toques.">
       {contenido}
     </PantallaOnboarding>
+  );
+}
+
+type EstadoCambio = {
+  puede: boolean;
+  motivo: 'admin' | 'prueba' | 'gratis' | 'plazo' | 'desbloqueado' | 'espera';
+  cambiosLibresHasta: string | null;
+  disponibleEl: string | null;
+};
+
+const fechaCorta = (f: string | null) =>
+  f ? new Date(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }) : '';
+
+/** Lo que pasará con los cambios siguientes si cambia ahora. */
+function textoConsecuencia(e: EstadoCambio): string {
+  if (e.motivo === 'prueba') return `Durante tus primeros días (hasta el ${fechaCorta(e.cambiosLibresHasta)}) puedes cambiar sin límite. Después tendrás un cambio gratis.`;
+  if (e.motivo === 'gratis') return 'Usarás tu cambio gratis. El siguiente podrás hacerlo dentro de 30 días.';
+  if (e.motivo === 'admin') return 'Como administrador puedes cambiar sin límite.';
+  return 'El siguiente cambio podrás hacerlo dentro de 30 días.';
+}
+
+/** ⭐ Reglas del cambio de oposición, según el estado del usuario. */
+function AvisoReglasCambio({ estado, onSoporte }: { estado: EstadoCambio; onSoporte: () => void }) {
+  if (estado.motivo === 'admin') return null;
+  const bloqueado = !estado.puede;
+  const texto = bloqueado
+    ? `Ya has cambiado de oposición hace poco. Podrás volver a cambiar a partir del ${fechaCorta(estado.disponibleEl)}.`
+    : estado.motivo === 'prueba'
+      ? `Durante tus primeros días puedes cambiar de oposición sin límite (hasta el ${fechaCorta(estado.cambiosLibresHasta)}). Después tendrás un cambio gratis y, a partir de ahí, uno cada 30 días.`
+      : estado.motivo === 'gratis'
+        ? 'Tienes un cambio de oposición gratis. Después podrás cambiar una vez cada 30 días.'
+        : estado.motivo === 'desbloqueado'
+          ? 'Te hemos habilitado un cambio de oposición.'
+          : 'Puedes cambiar de oposición. Después, el siguiente cambio será dentro de 30 días.';
+  return (
+    <div style={{ background: bloqueado ? 'var(--hx-fef6e4)' : 'var(--hx-eaf0ff)', borderRadius: 16, padding: '12px 14px', marginBottom: 12, fontSize: 13, lineHeight: 1.5, color: TEXT_PRIMARY }}>
+      {texto}
+      {bloqueado && (
+        <div style={{ marginTop: 10 }}>
+          <BotonAuth type="button" variante="secundario" onClick={onSoporte}>Necesito cambiar antes</BotonAuth>
+        </div>
+      )}
+    </div>
   );
 }
 

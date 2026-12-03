@@ -284,7 +284,7 @@ export default function TestPage({ params }: TestPageProps) {
           title={esSuscripcion ? (motivo === 'tema_bloqueado' ? 'Gratis tienes el Tema 1' : 'Incluido en OPLORA') : esLimite ? 'Demasiadas preguntas para un test' : 'No se ha podido preparar el test'}
           description={esSuscripcion
             ? (motivo === 'tema_bloqueado'
-              ? 'Sin suscripción puedes practicar el Tema 1 de cualquier oposición. Con OPLORA, todos los temas sin límite.'
+              ? 'Sin suscripción puedes practicar el Tema 1 de tu oposición. Con OPLORA, todos los temas sin límite.'
               : 'Este modo de práctica está incluido en OPLORA, junto con todos los temas y simulacros.')
             : esLimite
             ? 'Elige un número menor de preguntas para este test.'

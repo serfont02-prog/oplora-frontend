@@ -48,7 +48,7 @@ export default function HojaSuscripcion() {
         </div>
         <div style={{ fontSize: 13.5, color: TEXT_SECONDARY, lineHeight: 1.55, marginBottom: 14 }}>
           {tema
-            ? `Sin suscripción puedes estudiar el Tema ${TEMA_GRATIS} de cualquier oposición. Con OPLORA tienes todos.`
+            ? `Sin suscripción puedes estudiar el Tema ${TEMA_GRATIS} de tu oposición. Con OPLORA tienes todos.`
             : 'Hazte de OPLORA para usarlo, junto con todo lo demás, sin límites.'}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginBottom: 18 }}>

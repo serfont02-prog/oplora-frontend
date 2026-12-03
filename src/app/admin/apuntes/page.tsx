@@ -28,6 +28,25 @@ function contarMarcadores(bloques: any[] = []): Record<string, number> {
   return contadores;
 }
 
+// ⭐ Desglose de las cajas de pregunta [PR] por origen. Va aparte de contarMarcadores (que sigue
+// contando todas las preguntas por su título) y no exige los campos nuevos: una caja sin
+// `origenPregunta` (apuntes antiguos o sin prefijo reconocido) cuenta como «sin origen».
+type CajaConOrigen = { tipo?: string; titulo?: string; origenPregunta?: unknown; aniosExamen?: unknown };
+function contarOrigenPreguntas(bloques: CajaConOrigen[] = []): { oficiales: number; oplora: number; sinOrigen: number } {
+  const res = { oficiales: 0, oplora: 0, sinOrigen: 0 };
+  for (const b of bloques) {
+    if (b?.tipo !== 'destacado' || b.titulo !== 'PREGUNTA FRECUENTE') continue;
+    if (b.origenPregunta === 'oficial' && Array.isArray(b.aniosExamen) && b.aniosExamen.length > 0) res.oficiales++;
+    else if (b.origenPregunta === 'oplora') res.oplora++;
+    else res.sinOrigen++;
+  }
+  return res;
+}
+
+function textoOrigenPreguntas(o: { oficiales: number; oplora: number; sinOrigen: number }): string {
+  return `${o.oficiales} oficiales · ${o.oplora} Oplora · ${o.sinOrigen} sin origen`;
+}
+
 function contarReferenciasArticulo(texto?: string | null): number {
   if (!texto) return 0;
   // mismo formato que reconoce lib/referenciasArticulos: [CP Artículo 242], [LO 4/2015 Artículo 16], [CP Artículo 31 bis]
@@ -133,11 +152,13 @@ export default function ApuntesAdminPage() {
       const apunteSubido = res.data;
       const marcadores = contarMarcadores(apunteSubido?.contenidoEstructurado?.bloques ?? []);
       const referencias = contarReferenciasArticulo(apunteSubido?.textoCompleto);
+      const origenPreguntas = contarOrigenPreguntas(apunteSubido?.contenidoEstructurado?.bloques ?? []);
 
       setResultado({
         titulo: apunteSubido?.titulo ?? titulo,
         marcadores,
         referencias,
+        origenPreguntas,
         esPdf: apunteSubido?.tipo === 'pdf',
       });
       setArchivo(null);
@@ -191,6 +212,11 @@ export default function ApuntesAdminPage() {
                         {TITULO_MARCADOR[tit] ?? tit}: {n as number}
                       </span>
                     ))}
+                    {resultado.origenPreguntas && (resultado.marcadores['PREGUNTA FRECUENTE'] ?? 0) > 0 && (
+                      <span style={{ fontSize: '11px', padding: '3px 9px', borderRadius: '999px', background: 'white', border: '1px solid #fed7aa', color: '#c2410c', fontWeight: 500 }}>
+                        Preguntas por origen: {textoOrigenPreguntas(resultado.origenPreguntas)}
+                      </span>
+                    )}
                     {resultado.referencias > 0 && (
                       <span style={{ fontSize: '11px', padding: '3px 9px', borderRadius: '999px', background: 'white', border: '1px solid #bfdbfe', color: '#185FA5', fontWeight: 500 }}>
                         Enlaces a artículos: {resultado.referencias}
@@ -418,6 +444,8 @@ export default function ApuntesAdminPage() {
                           {apuntesDelTema.map((ap: any) => {
                             const marcadores = contarMarcadores(ap.contenidoEstructurado?.bloques ?? []);
                             const totalMarcadores = Object.values(marcadores).reduce((a: number, b) => a + (b as number), 0);
+                            const origenPreguntas = contarOrigenPreguntas(ap.contenidoEstructurado?.bloques ?? []);
+                            const totalPreguntas = origenPreguntas.oficiales + origenPreguntas.oplora + origenPreguntas.sinOrigen;
                             return (
                               <div key={ap.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', background: 'white', borderRadius: '10px', border: '1px solid #f3f4f6' }}>
                                 <FileText size={14} color="#185FA5" style={{ flexShrink: 0 }} />
@@ -431,6 +459,11 @@ export default function ApuntesAdminPage() {
                                     {totalMarcadores > 0 && (
                                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#15803d' }}>
                                         <Sparkles size={10} /> {totalMarcadores} marcadores
+                                      </span>
+                                    )}
+                                    {totalPreguntas > 0 && (
+                                      <span style={{ color: '#c2410c' }} title="Preguntas por origen">
+                                        {textoOrigenPreguntas(origenPreguntas)}
                                       </span>
                                     )}
                                   </div>

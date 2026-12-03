@@ -2,7 +2,7 @@
 
 // ⭐ Ajustes de la oposición — mismo sistema que el resto de la app: botón redondo, listas en
 // tarjetas blancas con la sombra común, títulos suaves, iconos lucide y sin emojis. Lo que no se
-// puede deshacer va al final, con "Abandonar esta oposición" como última opción.
+// puede deshacer va al final. ⭐ Dic 2026: ya no hay "Abandonar esta oposición" (una sola oposición).
 
 import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -10,7 +10,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
-  ArrowLeft, ChevronRight, RefreshCw, Download, LogOut, RotateCcw, CalendarRange, Repeat, UserPlus, AlertTriangle, Check,
+  ArrowLeft, ChevronRight, RefreshCw, Download, RotateCcw, CalendarRange, Repeat, UserPlus, Check,
 } from 'lucide-react';
 import { BG_NEUTRAL as BG_APP, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED } from '@/styles/tokens';
 
@@ -58,13 +58,12 @@ const CONSERVAR: { key: string; label: string }[] = [
 export default function AjustesOposicionPage() {
   const params = useParams();
   const router = useRouter();
-  const { usuario, actualizarUsuario } = useAuth();
+  const { usuario } = useAuth();
   const queryClient = useQueryClient();
   const oposicionId = params.id as string;
 
   const [errorExportar, setErrorExportar] = useState<string | null>(null);
   const [exportando, setExportando] = useState(false);
-  const [modalAbandonar, setModalAbandonar] = useState(false);
   const [modalResetear, setModalResetear] = useState(false);
   const [entiendo, setEntiendo] = useState(false);
   const [conservar, setConservar] = useState<Record<string, boolean>>({
@@ -87,17 +86,16 @@ export default function AjustesOposicionPage() {
     },
   });
 
-  const abandonar = useMutation({
-    mutationFn: async () => {
-      await api.delete(`/usuarios/desactivar-oposicion/${oposicionId}`);
-      return (await api.get('/usuarios/me')).data;
-    },
-    onSuccess: (me) => {
-      if (me) actualizarUsuario(me);
-      queryClient.invalidateQueries();
-      router.push(me?.oposicionActiva ? '/app/dashboard' : '/app/onboarding/oposicion?modo=cambiar');
-    },
+  // ⭐ Una sola oposición por usuario (dic 2026): ya no se puede «abandonar», solo cambiarla.
+  // El subtítulo de «Cambiar de oposición» avisa si ahora mismo no se puede.
+  const { data: estadoCambio } = useQuery({
+    queryKey: ['cambio-oposicion'],
+    queryFn: async () => (await api.get('/usuarios/cambio-oposicion')).data,
+    staleTime: 60_000,
   });
+  const subCambioOposicion = estadoCambio?.puede === false && estadoCambio?.disponibleEl
+    ? `Podrás cambiar a partir del ${new Date(estadoCambio.disponibleEl).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`
+    : 'Tu progreso en esta se guarda';
 
   // Descarga un CSV (se abre con Excel) con el resumen y todos los tests de la oposición.
   const exportarProgreso = async () => {
@@ -157,7 +155,7 @@ export default function AjustesOposicionPage() {
           />
           <Fila
             Icon={Repeat} color="var(--hx-1f7cff)" bg="var(--hx-eaf0ff)"
-            titulo="Cambiar de oposición" sub="Tu progreso en esta se guarda"
+            titulo="Cambiar de oposición" sub={subCambioOposicion}
             onClick={() => router.push('/app/onboarding/oposicion?modo=cambiar')}
             ultima
           />
@@ -190,12 +188,6 @@ export default function AjustesOposicionPage() {
             Icon={RotateCcw} color="var(--hx-d97706)" bg="var(--hx-fef6e4)"
             titulo="Reiniciar mi progreso" sub="Empieza de cero conservando lo que elijas"
             onClick={() => { setEntiendo(false); setModalResetear(true); }}
-          />
-          <Fila
-            Icon={LogOut} color="var(--hx-dc2626)" bg="var(--hx-fef2f2)"
-            titulo="Abandonar esta oposición" sub="Dejará de aparecer en tu inicio"
-            onClick={() => setModalAbandonar(true)}
-            peligro
             ultima
           />
         </Seccion>
@@ -265,29 +257,6 @@ export default function AjustesOposicionPage() {
         </div>
       )}
 
-      {/* Abandonar oposición */}
-      {modalAbandonar && (
-        <div onClick={() => setModalAbandonar(false)} style={{ position: 'fixed', inset: 0, background: 'var(--c-overlay)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 60, padding: '1rem' }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: 'var(--c-superficie)', border: '1px solid var(--c-borde)', borderRadius: 20, padding: '1.5rem', width: '100%', maxWidth: 360, textAlign: 'center' }}>
-            <div style={{ width: 52, height: 52, borderRadius: 16, background: 'var(--hx-fef2f2)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>
-              <AlertTriangle size={24} color="var(--hx-dc2626)" />
-            </div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: TEXT_PRIMARY, marginBottom: 6 }}>¿Abandonar {oposicion?.nombre ?? 'esta oposición'}?</div>
-            <div style={{ fontSize: 13, color: TEXT_SECONDARY, marginBottom: 18, lineHeight: 1.5 }}>
-              Tu progreso se guarda, pero dejará de aparecer en tu inicio. Podrás volver a añadirla cuando quieras.
-            </div>
-            {abandonar.isError && <div style={{ fontSize: 12, color: 'var(--hx-b91c1c)', marginBottom: 10 }}>No se ha podido completar. Inténtalo de nuevo.</div>}
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => setModalAbandonar(false)} style={{ flex: 1, padding: 12, background: 'var(--hx-f3f4f6)', color: TEXT_SECONDARY, border: 'none', borderRadius: 12, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
-                Cancelar
-              </button>
-              <button onClick={() => abandonar.mutate()} disabled={abandonar.isPending} style={{ flex: 1, padding: 12, background: '#DC2626', color: 'white', border: 'none', borderRadius: 12, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-                {abandonar.isPending ? 'Saliendo…' : 'Abandonar'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
