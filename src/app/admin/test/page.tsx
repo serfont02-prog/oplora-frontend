@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ClipboardCheck, Database, Upload } from 'lucide-react';
+import { ClipboardCheck, Database, Download, Upload } from 'lucide-react';
 import { api } from '@/lib/api';
 import { BG_NEUTRAL } from '@/styles/tokens';
 import BancoPreguntas from '@/components/admin/test/BancoPreguntas';
@@ -21,6 +21,49 @@ import ImportarTestPage from '../importar-test/page';
 type Tab = 'banco' | 'examenes' | 'importar';
 
 const ESTADO: Record<string, string> = { activa: 'Activa', cerrada: 'Cerrada', borrador: 'Borrador' };
+
+/** Descarga un texto como archivo. */
+function descargar(nombre: string, contenido: string, tipo: string) {
+  const url = URL.createObjectURL(new Blob([contenido], { type: tipo }));
+  const a = document.createElement('a');
+  a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** CSV para Excel en español: separador «;», BOM UTF-8 y comillas dobles. */
+function csv(filas: (string | number | null | undefined)[][]): string {
+  const celda = (v: any) => {
+    const t = String(v ?? '');
+    return /[;"\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  return '\uFEFF' + filas.map((f) => f.map(celda).join(';')).join('\r\n');
+}
+
+/**
+ * ⭐ Exportar cobertura (dic 2026): pide GET /test/cobertura/:convocatoriaId y descarga
+ *   - «Cobertura test … .json»: todo (artículos vinculados con sus preguntas y preguntas de cada tema),
+ *     pensado para pasárselo a Claude al preparar preguntas nuevas sin repetir;
+ *   - «Cobertura test … - articulos.csv»: una fila por artículo, para abrir en Excel;
+ *   - «Cobertura test … - temas.csv»: una fila por tema.
+ */
+async function exportarCobertura(convocatoriaId: string) {
+  const d = (await api.get(`/test/cobertura/${convocatoriaId}`)).data as any;
+  const fecha = new Date().toISOString().slice(0, 10);
+  const base = `Cobertura test ${d.oposicion} ${d.convocatoria ?? ''} (${fecha})`.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim();
+  descargar(`${base}.json`, JSON.stringify(d, null, 1), 'application/json');
+  descargar(`${base} - articulos.csv`, csv([
+    ['Siglas', 'Ley', 'Artículo', 'Rúbrica', 'Temas', 'Preguntas', 'De exámenes oficiales', 'Con descartable', 'Preguntas existentes (enunciado → respuesta correcta)'],
+    ...d.articulos.map((a: any) => [
+      a.siglas ?? '', a.ley, a.articulo, a.rubrica ?? '', a.temas.join(', '), a.preguntas, a.oficiales, a.conDescartable,
+      a.detalle.map((p: any) => `${p.enunciado} → ${p.correcta ?? ''}`).join('\n'),
+    ]),
+  ]), 'text/csv;charset=utf-8');
+  descargar(`${base} - temas.csv`, csv([
+    ['Tema', 'Título', 'Artículos vinculados', 'Preguntas enlazadas al tema', 'De ellas, sin artículo'],
+    ...d.temas.map((t: any) => [t.numero, t.titulo, t.articulosVinculados, t.preguntasDirectas, t.sinArticulo]),
+  ]), 'text/csv;charset=utf-8');
+  return d;
+}
 
 export default function TestAdminPage() {
   const [tab, setTab] = useState<Tab>('banco');
@@ -75,6 +118,21 @@ export default function TestAdminPage() {
     { key: 'importar', label: 'Importar', icon: Upload },
   ];
 
+  const [exportando, setExportando] = useState(false);
+  const [avisoExport, setAvisoExport] = useState('');
+  const onExportar = async () => {
+    if (!convocatoriaId) return;
+    setExportando(true); setAvisoExport('');
+    try {
+      const d = await exportarCobertura(convocatoriaId);
+      setAvisoExport(`Descargado: ${d.resumen.articulosVinculados} artículos vinculados, ${d.resumen.articulosSinPreguntas} sin preguntas.`);
+    } catch (e: any) {
+      setAvisoExport(`No se pudo exportar: ${e?.response?.data?.message ?? e?.message ?? 'error'}`);
+    } finally {
+      setExportando(false);
+    }
+  };
+
   const select: React.CSSProperties = { padding: '6px 10px', fontSize: '13px', border: '1px solid #e5e7eb', borderRadius: '8px', background: 'white', minWidth: '220px' };
   const seleccionCompleta = !!oposicionId && !!convocatoriaId;
 
@@ -117,6 +175,14 @@ export default function TestAdminPage() {
                 <option key={c.id} value={c.id}>{c.anyo}{c.turno ? ` · ${c.turno}` : ''}{c.estado ? ` (${ESTADO[c.estado] ?? c.estado})` : ''}</option>
               ))}
             </select>
+            {seleccionCompleta && (
+              <button onClick={onExportar} disabled={exportando}
+                title="Descarga los artículos vinculados a los temas de esta convocatoria con las preguntas que ya tienen (de cualquier oposición) y las preguntas de cada tema"
+                style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', fontSize: '13px', border: '1px solid #e5e7eb', borderRadius: '8px', background: 'white', cursor: exportando ? 'wait' : 'pointer', color: '#111827' }}>
+                <Download size={14} /> {exportando ? 'Exportando…' : 'Exportar cobertura'}
+              </button>
+            )}
+            {avisoExport && <span style={{ fontSize: '12px', color: avisoExport.startsWith('No se') ? '#dc2626' : '#6b7280' }}>{avisoExport}</span>}
           </div>
 
           {!seleccionCompleta ? (
