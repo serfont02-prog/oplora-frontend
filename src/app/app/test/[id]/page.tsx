@@ -165,6 +165,9 @@ export default function TestPage({ params }: TestPageProps) {
   if (yaRespondida) return;
 
   bloqueadoRef.current = true;
+  // ⭐ En blanco no se corrige lo que hubiera marcado: se quita la marca para que la corrección
+  // solo enseñe la respuesta buena (antes pintaba la marcada en verde o rojo).
+  setSeleccionada(null);
 
   setRespuestas((prev) => [
     ...prev,

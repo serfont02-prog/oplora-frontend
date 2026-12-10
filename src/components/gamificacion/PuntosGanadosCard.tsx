@@ -111,6 +111,14 @@ export function PuntosGanadosCard({
           z-index: 200;
           pointer-events: none;
           padding: 0 24px;
+          /* ⭐ Velo suave detrás: en modo oscuro la píldora se confundía con el fondo */
+          background: rgba(2, 6, 23, 0);
+          transition: background ${DURACION_FADE_MS}ms ease, backdrop-filter ${DURACION_FADE_MS}ms ease;
+        }
+        .puntos-overlay--visible {
+          background: rgba(2, 6, 23, 0.35);
+          backdrop-filter: blur(2px);
+          -webkit-backdrop-filter: blur(2px);
         }
 
         .puntos-pill {
@@ -120,16 +128,19 @@ export function PuntosGanadosCard({
           gap: 14px;
           padding: 14px 24px 14px 14px;
           border-radius: 999px;
-          background: rgba(15, 23, 42, 0.94);
+          background: rgba(15, 23, 42, 0.96);
           backdrop-filter: blur(8px);
-          box-shadow: 0 14px 38px rgba(15, 23, 42, 0.32);
+          /* ⭐ Borde claro y halo para que destaque también en modo oscuro */
+          border: 1px solid rgba(255, 255, 255, 0.22);
+          box-shadow: 0 0 0 4px rgba(125, 211, 252, 0.16), 0 14px 38px rgba(0, 0, 0, 0.45);
           max-width: 360px;
           opacity: 0;
           transform: scale(0.85);
           transition: opacity ${DURACION_FADE_MS}ms ease, transform ${DURACION_FADE_MS}ms ease;
         }
         .puntos-pill--nivel {
-          background: rgba(120, 53, 15, 0.95);
+          background: rgba(120, 53, 15, 0.96);
+          box-shadow: 0 0 0 4px rgba(253, 230, 138, 0.2), 0 14px 38px rgba(0, 0, 0, 0.45);
         }
         .puntos-overlay--visible .puntos-pill {
           opacity: 1;

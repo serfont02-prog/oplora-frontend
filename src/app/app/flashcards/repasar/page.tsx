@@ -117,7 +117,17 @@ export default function RepasarPage() {
     setErrorRegistro('');
     try {
       const res = await registrar.mutateAsync({ flashcardId: fc.id, calificacion, tiempoMs });
-      if (res?.gamificacion) setGamificacionInfo(res.gamificacion);
+      // ⭐ Se suman los puntos de toda la tanda (5 por cada flashcard que pasa a dominada) y se
+      // enseñan al terminar. Antes el servidor no devolvía los puntos y el cuadro no salía nunca.
+      if (res?.gamificacion) {
+        const g = res.gamificacion as GamificacionInfo;
+        setGamificacionInfo((prev) => (prev ? {
+          ...g,
+          puntosGanados: prev.puntosGanados + g.puntosGanados,
+          nivelAnterior: prev.nivelAnterior,
+          subioNivel: prev.subioNivel || g.subioNivel,
+        } : g));
+      }
     } catch (e: any) {
       setErrorRegistro(e?.response?.data?.message ?? 'No se pudo registrar la respuesta. Inténtalo de nuevo.');
       return;
