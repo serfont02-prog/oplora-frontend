@@ -72,12 +72,20 @@ export default function PreguntaTest({
 
   // Cuenta atrás por pregunta: el intervalo solo descuenta. Lo que pasa al llegar a 0 va en otro
   // efecto (antes se hacía dentro del setState, que React puede ejecutar dos veces).
+  // Al cambiar de pregunta: reloj a tope y se cancela el avance automático pendiente.
   useEffect(() => {
     if (!tiempoTotal) return;
     setTiempoRestante(tiempoTotal);
-    const t = setInterval(() => setTiempoRestante((prev) => (prev === null || prev <= 0 ? prev : prev - 1)), 1000);
-    return () => { clearInterval(t); clearTimeout(timeoutRef.current); };
+    return () => { clearTimeout(timeoutRef.current); };
   }, [preguntaActual, tiempoTotal]);
+
+  // ⭐ El reloj solo corre mientras se está contestando: al responder (o dejar en blanco) se para,
+  // y no sigue contando mientras se lee la corrección o la explicación.
+  useEffect(() => {
+    if (!tiempoTotal || respondida) return;
+    const t = setInterval(() => setTiempoRestante((prev) => (prev === null || prev <= 0 ? prev : prev - 1)), 1000);
+    return () => clearInterval(t);
+  }, [preguntaActual, tiempoTotal, respondida]);
 
   useEffect(() => {
     if (!tiempoTotal || tiempoRestante !== 0 || respondida) return;
