@@ -3,11 +3,11 @@
 // ⭐ Componente del módulo «Test» (/admin/test). Antes era la página de la convocatoria; esa ruta
 // sigue existiendo y ahora solo envuelve este componente.
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { ArrowLeft, Upload, CheckCircle, AlertCircle, Plus, FileText, Trash2, Pencil, X, EyeOff, Eye } from 'lucide-react';
+import { ArrowLeft, Upload, CheckCircle, AlertCircle, Plus, FileText, Trash2, Pencil, X, EyeOff, Eye, Search } from 'lucide-react';
 
 const TIPO_LABEL: Record<string, string> = {
   test: 'Test',
@@ -20,6 +20,40 @@ const TIPO_LABEL: Record<string, string> = {
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
 type TabKey = 'oficial' | 'tema' | 'ley' | 'gestionar';
+
+// ⭐ Búsqueda por texto en «Gestionar preguntas» (dic 2026), como en Admin → Flashcards → Gestionar.
+// Busca en el enunciado, las opciones y la explicación. Espera 400 ms tras dejar de escribir
+// y no filtra hasta que hay al menos 2 caracteres.
+function useBusquedaDiferida(alCambiar: () => void): [string, string, (v: string) => void] {
+  const [texto, setTexto] = useState('');
+  const [diferido, setDiferido] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const limpio = texto.trim().length >= 2 ? texto.trim() : '';
+      setDiferido((anterior) => {
+        if (anterior !== limpio) alCambiar();
+        return limpio;
+      });
+    }, 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [texto]);
+  return [texto, diferido, setTexto];
+}
+
+function CampoBusqueda({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div style={{ position: 'relative', flex: 1, minWidth: '220px' }}>
+      <Search size={14} color="#9ca3af" style={{ position: 'absolute', left: 10, top: 10 }} />
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Buscar en enunciado, opciones o explicación"
+        style={{ width: '100%', boxSizing: 'border-box', padding: '8px 12px 8px 30px', fontSize: '13px', border: '1px solid #e5e7eb', borderRadius: '8px', outline: 'none' }}
+      />
+    </div>
+  );
+}
 
 type Props = { oposicionId: string; convocatoriaId: string; embebido?: boolean };
 
@@ -472,13 +506,14 @@ function TabGestionarPreguntasLey({ versionLeyId }: { versionLeyId: string }) {
   const [articuloFiltro, setArticuloFiltro] = useState('');
   const [pagina, setPagina] = useState(1);
   const [preguntaEditando, setPreguntaEditando] = useState<any>(null);
+  const [busqueda, q, setBusqueda] = useBusquedaDiferida(() => setPagina(1));
   const porPagina = 20;
 
   const { data, isLoading } = useQuery({
-    queryKey: ['banco-preguntas-ley', versionLeyId, articuloFiltro, pagina],
+    queryKey: ['banco-preguntas-ley', versionLeyId, articuloFiltro, q, pagina],
     queryFn: async () => {
       const res = await api.get(`/test/banco-ley/${versionLeyId}`, {
-        params: { articuloId: articuloFiltro || undefined, pagina, porPagina },
+        params: { articuloId: articuloFiltro || undefined, q: q || undefined, pagina, porPagina },
       });
       return res.data;
     },
@@ -510,7 +545,7 @@ function TabGestionarPreguntasLey({ versionLeyId }: { versionLeyId: string }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
         <select
           value={articuloFiltro}
           onChange={(e) => { setArticuloFiltro(e.target.value); setPagina(1); }}
@@ -521,6 +556,7 @@ function TabGestionarPreguntasLey({ versionLeyId }: { versionLeyId: string }) {
             <option key={a.id} value={a.id}>Art. {a.numero}</option>
           ))}
         </select>
+        <CampoBusqueda value={busqueda} onChange={setBusqueda} />
         <div style={{ fontSize: '12px', color: '#9ca3af' }}>
           {data ? `${data.total} pregunta${data.total === 1 ? '' : 's'}` : ''}
         </div>
@@ -1122,6 +1158,7 @@ function TabGestionarPorTema({ convocatoriaId }: { convocatoriaId: string }) {
   const [temaFiltro, setTemaFiltro] = useState('');
   const [pagina, setPagina] = useState(1);
   const [preguntaEditando, setPreguntaEditando] = useState<any>(null);
+  const [busqueda, q, setBusqueda] = useBusquedaDiferida(() => setPagina(1));
   const porPagina = 20;
 
   const { data: temas = [] } = useQuery({
@@ -1133,10 +1170,10 @@ function TabGestionarPorTema({ convocatoriaId }: { convocatoriaId: string }) {
   });
 
   const { data, isLoading } = useQuery({
-    queryKey: ['banco-preguntas', convocatoriaId, temaFiltro, pagina],
+    queryKey: ['banco-preguntas', convocatoriaId, temaFiltro, q, pagina],
     queryFn: async () => {
       const res = await api.get(`/test/banco/${convocatoriaId}`, {
-        params: { temaId: temaFiltro || undefined, pagina, porPagina },
+        params: { temaId: temaFiltro || undefined, q: q || undefined, pagina, porPagina },
       });
       return res.data;
     },
@@ -1161,7 +1198,7 @@ function TabGestionarPorTema({ convocatoriaId }: { convocatoriaId: string }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
         <select
           value={temaFiltro}
           onChange={(e) => { setTemaFiltro(e.target.value); setPagina(1); }}
@@ -1172,6 +1209,7 @@ function TabGestionarPorTema({ convocatoriaId }: { convocatoriaId: string }) {
             <option key={t.id} value={t.id}>Tema {t.numero} — {t.titulo ?? t.nombre}</option>
           ))}
         </select>
+        <CampoBusqueda value={busqueda} onChange={setBusqueda} />
         <div style={{ fontSize: '12px', color: '#9ca3af' }}>
           {data ? `${data.total} pregunta${data.total === 1 ? '' : 's'}` : ''}
         </div>
@@ -1333,6 +1371,7 @@ function TabGestionarPorExamen({ convocatoriaId }: { convocatoriaId: string }) {
   const [examenFiltro, setExamenFiltro] = useState('');
   const [pagina, setPagina] = useState(1);
   const [preguntaEditando, setPreguntaEditando] = useState<any>(null);
+  const [busqueda, q, setBusqueda] = useBusquedaDiferida(() => setPagina(1));
   const porPagina = 20;
 
   const { data: examenes = [] } = useQuery({
@@ -1344,10 +1383,10 @@ function TabGestionarPorExamen({ convocatoriaId }: { convocatoriaId: string }) {
   });
 
   const { data, isLoading } = useQuery({
-    queryKey: ['banco-preguntas-examen', convocatoriaId, examenFiltro, pagina],
+    queryKey: ['banco-preguntas-examen', convocatoriaId, examenFiltro, q, pagina],
     queryFn: async () => {
       const res = await api.get(`/test/banco/${convocatoriaId}`, {
-        params: { examenAnteriorId: examenFiltro || undefined, pagina, porPagina },
+        params: { examenAnteriorId: examenFiltro || undefined, q: q || undefined, pagina, porPagina },
       });
       return res.data;
     },
@@ -1373,7 +1412,7 @@ function TabGestionarPorExamen({ convocatoriaId }: { convocatoriaId: string }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
         <select
           value={examenFiltro}
           onChange={(e) => { setExamenFiltro(e.target.value); setPagina(1); }}
@@ -1384,6 +1423,7 @@ function TabGestionarPorExamen({ convocatoriaId }: { convocatoriaId: string }) {
             <option key={ex.id} value={ex.id}>{ex.nombre ?? `Examen ${ex.anyo}`}</option>
           ))}
         </select>
+        {examenFiltro && <CampoBusqueda value={busqueda} onChange={setBusqueda} />}
         {examenFiltro && (
           <div style={{ fontSize: '12px', color: '#9ca3af' }}>
             {data ? `${data.total} pregunta${data.total === 1 ? '' : 's'}` : ''}
