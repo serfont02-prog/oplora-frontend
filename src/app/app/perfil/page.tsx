@@ -114,12 +114,15 @@ export default function PerfilPage() {
   // ⭐ Etiqueta bajo el nombre según el acceso real (ya no existen Esencial ni Profesional)
   const etiquetaAcceso = !acceso ? null
     : acceso.motivo === 'admin' ? 'Admin'
-    : acceso.motivo === 'pago' || acceso.motivo === 'regalo' ? 'OPLORA'
+    : acceso.motivo === 'pago' ? 'Suscripción activa' // ⭐ antes «OPLORA», poco claro
+    : acceso.motivo === 'regalo' ? 'Acceso completo'
     : acceso.motivo === 'prueba' ? 'Prueba gratuita'
     : 'Gratis · Tema 1';
   const accesoGratis = acceso?.motivo === 'gratis';
   const textoAcceso = !acceso ? 'Ver OPLORA'
-    : acceso.motivo === 'pago' ? `OPLORA activo hasta el ${new Date(acceso.accesoHasta!).toLocaleDateString('es-ES')}`
+    : acceso.motivo === 'pago' ? (acceso.renovacionAutomatica
+      ? 'Suscripción mensual activa'
+      : `Suscripción activa hasta el ${new Date(acceso.accesoHasta!).toLocaleDateString('es-ES')}`)
     : acceso.motivo === 'prueba' ? `Prueba gratuita · quedan ${diasHasta(acceso.pruebaHasta)} días`
     : acceso.motivo === 'gratis' ? 'Tema 1 gratis · Ver OPLORA'
     : 'Acceso completo';

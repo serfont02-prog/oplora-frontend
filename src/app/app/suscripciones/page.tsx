@@ -127,7 +127,7 @@ function Suscripciones() {
         )}
 
         {/* Estado */}
-        <div style={{ background: 'var(--c-hero, var(--hxbg-0f172a))', color: 'var(--c-primario-texto)', borderRadius: 22, padding: '20px 18px', marginBottom: 16, boxShadow: SOMBRA }}>
+        <div style={{ background: 'var(--c-hero, var(--hxbg-0f172a))', color: 'var(--c-boton-claro)' /* ⭐ texto claro en los dos modos (en oscuro, primario-texto es oscuro) */, borderRadius: 22, padding: '20px 18px', marginBottom: 16, boxShadow: SOMBRA }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 700, opacity: 0.85, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             <Crown size={15} /> OPLORA
           </div>
