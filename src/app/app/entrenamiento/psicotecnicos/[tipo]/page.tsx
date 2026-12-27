@@ -12,6 +12,7 @@ import { api } from '@/lib/api';
 import { ArrowLeft, X, Clock, CheckCircle2, XCircle, Lightbulb, Medal } from 'lucide-react';
 import { IconoModalidad } from '@/components/psicotecnicos/iconos';
 import { BG_DASHBOARD as BG_APP, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, COLOR_PSICO, COLOR_PSICO_BG } from '@/styles/tokens';
+import { ContenidoOpcion, ImagenEnunciado, esFigura, opcionesConFigura } from '@/components/psicotecnicos/ContenidoPsico';
 import { BotonSalirTest, ConfirmacionInferior } from '@/components/test/SalirTest';
 
 const SOMBRA = 'var(--c-sombra)';
@@ -318,16 +319,13 @@ export default function PsicotecnicoTipoPage() {
           />
 
           <div style={{ background: 'var(--c-superficie)', borderRadius: 18, padding: 18, boxShadow: SOMBRA, marginBottom: 14 }}>
-            {preguntaActual.imagenUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={preguntaActual.imagenUrl} alt="" style={{ width: '100%', borderRadius: 10, marginBottom: 14 }} />
-            )}
-            <div style={{ fontSize: 15, fontWeight: 600, color: TEXT_PRIMARY, lineHeight: 1.55 }}>
+            <div style={{ fontSize: 15, fontWeight: 600, color: TEXT_PRIMARY, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
               {preguntaActual.enunciado}
             </div>
+            <ImagenEnunciado src={preguntaActual.imagenUrl} />
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: opcionesConFigura(preguntaActual.opciones) ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: 8, marginBottom: 16 }}>
             {preguntaActual.opciones.map((op: string, i: number) => {
               const esElegida = respuestaActual === i;
               const esLaCorrecta = corregida && op.trim() === correctaTexto!.trim();
@@ -357,9 +355,9 @@ export default function PsicotecnicoTipoPage() {
                   }}>
                     {LETRAS[i] ?? i + 1}
                   </span>
-                  <span style={{ flex: 1, lineHeight: 1.4 }}>{op}</span>
-                  {esLaCorrecta && <CheckCircle2 size={18} color="var(--hx-16a34a)" style={{ flexShrink: 0 }} />}
-                  {esIncorrectaElegida && <XCircle size={18} color="var(--hx-dc2626)" style={{ flexShrink: 0 }} />}
+                  <span style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}><ContenidoOpcion texto={op} etiqueta={LETRAS[i]} /></span>
+                  {esLaCorrecta && !esFigura(op) && <CheckCircle2 size={18} color="var(--hx-16a34a)" style={{ flexShrink: 0 }} />}
+                  {esIncorrectaElegida && !esFigura(op) && <XCircle size={18} color="var(--hx-dc2626)" style={{ flexShrink: 0 }} />}
                 </button>
               );
             })}
@@ -375,7 +373,7 @@ export default function PsicotecnicoTipoPage() {
               {preguntaActual.explicacion && corregida && (
                 <div style={{ display: 'flex', gap: 8, background: 'var(--c-superficie)', borderRadius: 14, padding: 14, marginBottom: 14, fontSize: 13, color: TEXT_SECONDARY, lineHeight: 1.5, boxShadow: SOMBRA }}>
                   <Lightbulb size={16} color={COLOR_PSICO} style={{ flexShrink: 0, marginTop: 1 }} />
-                  <span>{preguntaActual.explicacion}</span>
+                  <span style={{ whiteSpace: 'pre-wrap' }}>{preguntaActual.explicacion}</span>
                 </div>
               )}
               {enviarResultado.isError && (

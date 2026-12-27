@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, XCircle, X, Lightbulb } from 'lucide-react';
 import { BG_DASHBOARD as BG_APP, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED } from '@/styles/tokens';
+import { ContenidoOpcion, ImagenEnunciado, opcionesConFigura } from '@/components/psicotecnicos/ContenidoPsico';
 import { BotonSalirTest, ConfirmacionInferior } from '@/components/test/SalirTest';
 
 const SOMBRA = 'var(--c-sombra)';
@@ -42,6 +43,8 @@ type Props = {
   color?: string;
   avisoSalir?: string;
   enviando?: boolean;
+  // ⭐ Psicotécnicos: respeta los saltos de línea del enunciado (series, listas de datos…)
+  respetarSaltos?: boolean;
 };
 
 export default function PreguntaTest({
@@ -62,6 +65,7 @@ export default function PreguntaTest({
   color = COLOR_TEST,
   avisoSalir = 'Perderás el progreso de este test.',
   enviando = false,
+  respetarSaltos = false,
 }: Props) {
   const pregunta = preguntas[preguntaActual];
   const [confirmarSalir, setConfirmarSalir] = useState(false);
@@ -174,23 +178,20 @@ export default function PreguntaTest({
       <div style={{ maxWidth: 560, margin: '0 auto', padding: '4px 1.25rem 0' }}>
         {/* Enunciado */}
         <div style={{ background: 'var(--c-superficie)', borderRadius: 18, padding: 18, boxShadow: SOMBRA, marginBottom: 12 }}>
-          {pregunta.imagenUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={pregunta.imagenUrl} alt="" style={{ width: '100%', borderRadius: 12, marginBottom: 14, display: 'block' }} />
-          )}
           <div style={{
             fontSize: 'clamp(16px, 4.4vw, 19px)', lineHeight: 1.45, fontWeight: 700, color: TEXT_PRIMARY,
-            overflowWrap: 'break-word', wordBreak: 'break-word',
+            overflowWrap: 'break-word', wordBreak: 'break-word', ...(respetarSaltos ? { whiteSpace: 'pre-wrap' as const } : {}),
           }}>
             {pregunta.enunciado}
           </div>
+          <ImagenEnunciado src={pregunta.imagenUrl} />
           {pregunta.articulo && (
             <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 8 }}>{pregunta.articulo}</div>
           )}
         </div>
 
         {/* Opciones */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: opcionesConFigura(pregunta.opciones) ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: 8 }}>
           {pregunta.opciones.map((opcion, idx) => {
             const c = estiloOpcion(idx);
             return (
@@ -212,7 +213,7 @@ export default function PreguntaTest({
                 </span>
                 {/* Algunas preguntas importadas traen "a) " delante: la letra ya lo indica */}
                 <span style={{ flex: 1, minWidth: 0, fontSize: 15, lineHeight: 1.45, fontWeight: 500, overflowWrap: 'break-word', wordBreak: 'break-word' }}>
-                  {opcion.replace(/^[a-fA-F]\)\s*/, '')}
+                  <ContenidoOpcion texto={opcion.replace(/^[a-fA-F]\)\s*/, '')} etiqueta={LETRAS[idx]} />
                 </span>
                 {respondida && idx === pregunta.correcta && <CheckCircle2 size={20} color="var(--hx-16a34a)" style={{ flexShrink: 0 }} />}
                 {respondida && idx === seleccionada && idx !== pregunta.correcta && <XCircle size={20} color="var(--hx-dc2626)" style={{ flexShrink: 0 }} />}

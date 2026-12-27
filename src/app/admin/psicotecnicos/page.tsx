@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { ChevronDown, ChevronRight, Plus, Pencil, Trash2, X, CheckCircle, AlertCircle, FileText, Upload } from 'lucide-react';
 import { BG_NEUTRAL } from '@/styles/tokens';
+import { ContenidoOpcion, ImagenEnunciado, esFigura } from '@/components/psicotecnicos/ContenidoPsico';
 
 const DIFICULTADES = ['facil', 'medio', 'dificil', 'experto'];
 
@@ -521,6 +522,7 @@ function ModalPregunta({
               onChange={(e) => setImagenUrl(e.target.value)}
               style={{ width: '100%', padding: '7px 10px', borderRadius: '7px', border: '1px solid #e5e7eb', fontSize: '12px', boxSizing: 'border-box' }}
             />
+            <ImagenEnunciado src={imagenUrl} />
           </div>
 
           <div>
@@ -534,6 +536,7 @@ function ModalPregunta({
                     checked={correcta === i}
                     onChange={() => setCorrecta(i)}
                   />
+                  {esFigura(op) && <span style={{ flexShrink: 0 }}><ContenidoOpcion texto={op} alto={56} /></span>}
                   <input
                     value={op}
                     onChange={(e) => {

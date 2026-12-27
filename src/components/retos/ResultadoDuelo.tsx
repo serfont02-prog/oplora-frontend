@@ -7,6 +7,7 @@
 import { useMemo, useState } from 'react';
 import { X, CheckCircle2, XCircle, MinusCircle, ChevronDown, Lightbulb } from 'lucide-react';
 import { PuntosGanadosCard, GamificacionInfo } from '@/components/gamificacion/PuntosGanadosCard';
+import { ContenidoOpcion, ImagenEnunciado } from '@/components/psicotecnicos/ContenidoPsico';
 import { TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED } from '@/styles/tokens';
 
 const SOMBRA = 'var(--c-sombra)';
@@ -15,6 +16,8 @@ const limpiar = (op?: string) => (op ?? '').replace(/^[a-fA-F]\)\s*/, '');
 
 export type RevisionDuelo = {
   enunciado: string;
+  imagenUrl?: string | null; // psicotécnicos
+  respetarSaltos?: boolean; // psicotécnicos: enunciado y explicación con saltos de línea
   opciones?: string[];
   indiceCorrecta?: number | null;
   indiceSeleccionada?: number | null;
@@ -175,20 +178,21 @@ export default function ResultadoDuelo({
                     >
                       <Icono size={18} color={colorEst} style={{ flexShrink: 0 }} />
                       <span style={{ fontSize: 12, fontWeight: 700, color: TEXT_MUTED, flexShrink: 0 }}>{i + 1}</span>
-                      <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: TEXT_PRIMARY, lineHeight: 1.4, ...(esta ? {} : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const }) }}>
+                      <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: TEXT_PRIMARY, lineHeight: 1.4, ...(esta ? (d.respetarSaltos ? { whiteSpace: 'pre-wrap' as const } : {}) : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const }) }}>
                         {d.enunciado}
                       </span>
                       <ChevronDown size={15} color="var(--hx-c4c9d2)" style={{ flexShrink: 0, transform: esta ? 'rotate(180deg)' : 'none' }} />
                     </button>
                     {esta && (
                       <div style={{ padding: '0 14px 14px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {d.imagenUrl && <div style={{ marginBottom: 8 }}><ImagenEnunciado src={d.imagenUrl} /></div>}
                         {Array.isArray(d.opciones) && d.opciones.map((op, j) => {
                           const esCorrecta = j === d.indiceCorrecta;
                           const esTuya = j === d.indiceSeleccionada;
                           return (
                             <div key={j} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 11px', borderRadius: 10, fontSize: 13, color: TEXT_PRIMARY, background: esCorrecta ? 'var(--hx-f0fdf4)' : esTuya ? 'var(--hx-fef2f2)' : 'var(--hx-f8f9fa)' }}>
                               <span style={{ fontSize: 11, fontWeight: 800, color: esCorrecta ? 'var(--hx-16a34a)' : esTuya ? 'var(--hx-dc2626)' : TEXT_MUTED }}>{LETRAS[j] ?? j + 1}</span>
-                              <span style={{ flex: 1, lineHeight: 1.4 }}>{limpiar(op)}</span>
+                              <span style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}><ContenidoOpcion texto={limpiar(op)} alto={84} etiqueta={LETRAS[j]} /></span>
                               {esCorrecta && <CheckCircle2 size={15} color="var(--hx-16a34a)" />}
                               {esTuya && !esCorrecta && <XCircle size={15} color="var(--hx-dc2626)" />}
                             </div>
@@ -198,7 +202,7 @@ export default function ResultadoDuelo({
                         {d.explicacion && (
                           <div style={{ display: 'flex', gap: 8, fontSize: 12, color: TEXT_SECONDARY, lineHeight: 1.5, background: 'var(--hx-f8f9fa)', borderRadius: 10, padding: '9px 11px', marginTop: 2 }}>
                             <Lightbulb size={14} color="var(--hx-4d7c0f)" style={{ flexShrink: 0, marginTop: 2 }} />
-                            <span>{d.explicacion}</span>
+                            <span style={d.respetarSaltos ? { whiteSpace: 'pre-wrap' } : undefined}>{d.explicacion}</span>
                           </div>
                         )}
                       </div>

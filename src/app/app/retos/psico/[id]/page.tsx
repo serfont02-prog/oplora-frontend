@@ -308,6 +308,7 @@ export default function RetoPsicoDetallePage() {
           </div>
         )}
         <PreguntaTest
+        respetarSaltos
           preguntas={preguntas}
           preguntaActual={indice}
           seleccionada={seleccionada}
@@ -359,6 +360,8 @@ export default function RetoPsicoDetallePage() {
         const idxTuya = typeof r.respuestaTexto === 'string' ? opciones.findIndex((o) => o.trim() === r.respuestaTexto.trim()) : -1;
         return {
           enunciado: p.enunciado,
+          imagenUrl: p.imagenUrl ?? null,
+          respetarSaltos: true,
           // Duelos antiguos no guardaban las respuestas: solo se ve si acertaste o no
           opciones: r.correctaTexto !== undefined ? opciones : undefined,
           indiceCorrecta: idxCorrecta >= 0 ? idxCorrecta : null,
