@@ -7,6 +7,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Check, X as XIcon } from 'lucide-react';
 import { api } from '@/lib/api';
+import { ContenidoOpcion, ImagenEnunciado } from '@/components/psicotecnicos/ContenidoPsico';
 import { useAuth } from '@/lib/auth';
 import { COLOR_LIGA, BG_LIGA, formatoNota, formatoPuntos, formatoTiempo, mensajeError } from '@/components/liga/ligaUtils';
 
@@ -129,7 +130,7 @@ export default function RevisionJornadaPage() {
                     )}
                   </div>
                   <div style={{ fontSize: 14, fontWeight: 600, color: TEXT_PRIMARY, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{p.enunciado}</div>
-                  {p.imagenUrl && <img src={p.imagenUrl} alt="" style={{ display: 'block', maxWidth: '100%', margin: '10px auto 0', borderRadius: 10 }} />}
+                  <ImagenEnunciado src={p.imagenUrl} />
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
                     {(p.opciones ?? []).map((op: string, i: number) => {
@@ -144,7 +145,7 @@ export default function RevisionJornadaPage() {
                             {esCorrecta ? <Check size={13} /> : esTuya ? <XIcon size={13} /> : LETRAS[i] ?? i + 1}
                           </span>
                           <span style={{ fontSize: 13, color: TEXT_PRIMARY, lineHeight: 1.45, paddingTop: 1 }}>
-                            {limpiar(op)}
+                            <ContenidoOpcion texto={limpiar(op)} alto={84} etiqueta={LETRAS[i]} />
                             {esTuya && <span style={{ fontSize: 11, color: esCorrecta ? VERDE : ROJO, fontWeight: 700 }}> · tu respuesta</span>}
                           </span>
                         </div>

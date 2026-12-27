@@ -9,6 +9,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { X, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { api } from '@/lib/api';
+import { ContenidoOpcion, ImagenEnunciado, opcionesConFigura } from '@/components/psicotecnicos/ContenidoPsico';
 import { useAuth } from '@/lib/auth';
 import { COLOR_LIGA, BG_LIGA, formatoNota, formatoTiempo, diaHora, mensajeError } from '@/components/liga/ligaUtils';
 
@@ -227,12 +228,10 @@ export default function JugarJornadaPage() {
         {/* Pregunta */}
         <div style={{ background: 'var(--c-superficie)', borderRadius: 18, padding: 16, border: '1px solid var(--hx-f1f5f9)' }}>
           <div style={{ fontSize: 15, fontWeight: 600, color: TEXT_PRIMARY, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{p.enunciado}</div>
-          {p.imagenUrl && (
-            <img src={p.imagenUrl} alt="" style={{ display: 'block', maxWidth: '100%', margin: '12px auto 0', borderRadius: 10 }} />
-          )}
+          <ImagenEnunciado src={p.imagenUrl} />
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: opcionesConFigura(p.opciones) ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: 8 }}>
           {(p.opciones ?? []).map((op: string, i: number) => {
             const elegida = respuestas[actual] === i;
             return (
@@ -249,11 +248,11 @@ export default function JugarJornadaPage() {
                 <span style={{ width: 24, height: 24, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800, background: elegida ? COLOR_LIGA : 'var(--hx-f3f4f6)', color: elegida ? 'var(--c-primario-texto)' : TEXT_MUTED }}>
                   {LETRAS[i] ?? i + 1}
                 </span>
-                <span style={{ fontSize: 14, color: TEXT_PRIMARY, lineHeight: 1.45, paddingTop: 2 }}>{limpiar(op)}</span>
+                <span style={{ fontSize: 14, color: TEXT_PRIMARY, lineHeight: 1.45, paddingTop: 2, flex: 1, minWidth: 0 }}><ContenidoOpcion texto={limpiar(op)} etiqueta={LETRAS[i]} /></span>
               </button>
             );
           })}
-          <div style={{ fontSize: 11, color: TEXT_MUTED, textAlign: 'center' }}>
+          <div style={{ fontSize: 11, color: TEXT_MUTED, textAlign: 'center', gridColumn: '1 / -1' }}>
             Vuelve a pulsar tu respuesta para dejarla en blanco. Los fallos restan.
           </div>
         </div>
