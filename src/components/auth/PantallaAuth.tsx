@@ -69,6 +69,18 @@ export function PantallaAuth({
             {pie}
           </div>
         )}
+
+        {/* ⭐ Enlaces legales en todas las pantallas de acceso (login, registro, recuperar contraseña) */}
+        <nav aria-label="Información legal" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '4px 14px', marginTop: 16 }}>
+          {[
+            { href: '/legal/aviso-legal', texto: 'Aviso legal' },
+            { href: '/legal/privacidad', texto: 'Privacidad' },
+            { href: '/legal/cookies', texto: 'Cookies' },
+            { href: '/legal/condiciones', texto: 'Condiciones' },
+          ].map((l) => (
+            <Link key={l.href} href={l.href} style={{ fontSize: 11.5, color: TEXT_MUTED, textDecoration: 'none' }}>{l.texto}</Link>
+          ))}
+        </nav>
       </div>
     </div>
   );

@@ -4,11 +4,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { User, AtSign, Mail, Lock, Check } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { PantallaAuth, CampoAuth, BotonAuth, AvisoAuth, EnlaceAuth } from '@/components/auth/PantallaAuth';
 import { COLOR_MARCA } from '@/components/marca/LogoOplora';
-import { TEXT_MUTED } from '@/styles/tokens';
+import { TEXT_MUTED, TEXT_SECONDARY } from '@/styles/tokens';
 
 const NICK_MIN = 3;
 const NICK_MAX = 10;
@@ -22,6 +23,8 @@ export default function RegistroPage() {
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
   const [form, setForm] = useState({ nombre: '', apellidos: '', nick: '', email: '', password: '', passwordConfirm: '' });
+  // ⭐ Aceptación de las condiciones y la privacidad (obligatoria; el servidor guarda cuándo y qué versión)
+  const [acepta, setAcepta] = useState(false);
   const cambiar = (campo: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [campo]: v }));
 
   const validarPaso1 = () => {
@@ -35,6 +38,7 @@ export default function RegistroPage() {
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) return 'Escribe un email válido';
     if (form.password.length < PASS_MIN) return `La contraseña debe tener al menos ${PASS_MIN} caracteres`;
     if (form.password !== form.passwordConfirm) return 'Las contraseñas no coinciden';
+    if (!acepta) return 'Para crear la cuenta tienes que aceptar las condiciones y la política de privacidad';
     return null;
   };
 
@@ -57,6 +61,7 @@ export default function RegistroPage() {
         nick: form.nick,
         email: form.email.trim(),
         password: form.password,
+        aceptaCondiciones: true,
       });
       router.push('/app/onboarding/objetivo');
     } catch (e: any) {
@@ -123,6 +128,17 @@ export default function RegistroPage() {
             onChange={cambiar('passwordConfirm')}
             ayuda={coinciden ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--hx-15803d)' }}><Check size={12} /> Coinciden</span> : undefined}
           />
+
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 12.5, color: TEXT_SECONDARY, lineHeight: 1.5, cursor: 'pointer' }}>
+            <input type="checkbox" checked={acepta} onChange={(e) => setAcepta(e.target.checked)}
+              style={{ width: 18, height: 18, marginTop: 1, flexShrink: 0, accentColor: COLOR_MARCA, cursor: 'pointer' }} />
+            <span>
+              He leído y acepto las{' '}
+              <Link href="/legal/condiciones" target="_blank" style={{ color: COLOR_MARCA, fontWeight: 600 }}>condiciones de contratación</Link>
+              {' '}y la{' '}
+              <Link href="/legal/privacidad" target="_blank" style={{ color: COLOR_MARCA, fontWeight: 600 }}>política de privacidad</Link>.
+            </span>
+          </label>
 
           {error && <AvisoAuth>{error}</AvisoAuth>}
 

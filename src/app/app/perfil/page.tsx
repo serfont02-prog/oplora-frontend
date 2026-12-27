@@ -15,7 +15,7 @@ import { useMiLiga } from '@/components/liga/TarjetaLiga';
 import { CopaEnAvatar, CopaBadge, COLOR_LIGA, BG_LIGA, nombreMes } from '@/components/liga/ligaUtils';
 import {
   ArrowLeft, ChevronRight, ChevronDown, Camera, Image as ImageIcon, Bell, Settings, CreditCard, GraduationCap, ShieldCheck,
-  LifeBuoy, LogOut, Flame, Check, Trophy, Lock, BookCopy, Trash2,
+  LifeBuoy, LogOut, Flame, Check, Trophy, Lock, BookCopy, Trash2, FileText,
 } from 'lucide-react';
 import { TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, BG_NEUTRAL } from '@/styles/tokens';
 import SelectorApariencia from '@/components/ui/SelectorApariencia';
@@ -308,7 +308,9 @@ export default function PerfilPage() {
         )}
 
         <Seccion titulo="Ayuda">
-          <Fila Icon={LifeBuoy} color="var(--hx-0891b2)" bg="var(--hx-e0f7fa)" titulo="Contactar con soporte" sub="Estamos contigo durante el proceso" onClick={() => router.push('/app/soporte')} ultima />
+          <Fila Icon={LifeBuoy} color="var(--hx-0891b2)" bg="var(--hx-e0f7fa)" titulo="Contactar con soporte" sub="Estamos contigo durante el proceso" onClick={() => router.push('/app/soporte')} />
+          {/* ⭐ Información legal (aviso legal, privacidad, cookies y condiciones) */}
+          <Fila Icon={FileText} color="var(--hx-64748b)" bg="var(--hx-f1f5f9)" titulo="Información legal" sub="Condiciones, privacidad y cookies" onClick={() => router.push('/legal')} ultima />
         </Seccion>
 
         <div style={{ background: 'var(--c-superficie)', borderRadius: 18, boxShadow: SOMBRA, overflow: 'hidden' }}>

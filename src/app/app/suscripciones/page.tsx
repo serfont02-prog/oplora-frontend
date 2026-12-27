@@ -6,6 +6,7 @@
 //  · O mensual con renovación automática (tarjeta), cancelable desde el portal de Stripe.
 
 import { Suspense, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, Crown, ShieldCheck, RefreshCw, Sparkles, CheckCircle2 } from 'lucide-react';
@@ -49,6 +50,9 @@ function Suscripciones() {
   const [elegido, setElegido] = useState<IdPlan>('anual');
   const [prontoAbierto, setProntoAbierto] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // ⭐ Aceptación de las condiciones y del inicio inmediato del acceso (desistimiento), antes de pagar
+  const [acepta, setAcepta] = useState(false);
+  const [faltaAceptar, setFaltaAceptar] = useState(false);
   const resultadoPago = searchParams.get('pago');
 
   useEffect(() => {
@@ -80,7 +84,7 @@ function Suscripciones() {
   }, [resultadoPago, refetch, qc]);
 
   const pagar = useMutation({
-    mutationFn: async (plan: IdPlan) => (await api.post('/pagos/checkout', { plan })).data as { url: string },
+    mutationFn: async (plan: IdPlan) => (await api.post('/pagos/checkout', { plan, aceptaCondiciones: true })).data as { url: string },
     onSuccess: (r) => { if (r?.url) window.location.href = r.url; },
     onError: (e: any) => setError(e?.response?.data?.message ?? 'No se ha podido iniciar el pago'),
   });
@@ -93,6 +97,11 @@ function Suscripciones() {
   const empezarPago = (plan: IdPlan) => {
     setError(null);
     if (!infoPlanes?.activos) { setProntoAbierto(true); return; }
+    if (!acepta) {
+      setFaltaAceptar(true);
+      document.getElementById('aceptar-condiciones')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     pagar.mutate(plan);
   };
 
@@ -204,6 +213,21 @@ function Suscripciones() {
             );
           })}
         </div>
+        <label id="aceptar-condiciones" style={{
+          display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 12.5, color: TEXT_SECONDARY, lineHeight: 1.5, cursor: 'pointer',
+          background: 'var(--c-superficie)', borderRadius: 14, padding: '12px 14px', marginBottom: 10, boxShadow: SOMBRA,
+          border: `1.5px solid ${faltaAceptar && !acepta ? 'var(--hx-dc2626)' : 'transparent'}`,
+        }}>
+          <input type="checkbox" checked={acepta} onChange={(e) => { setAcepta(e.target.checked); setFaltaAceptar(false); }}
+            style={{ width: 18, height: 18, marginTop: 1, flexShrink: 0, accentColor: 'var(--c-azul)', cursor: 'pointer' }} />
+          <span>
+            Acepto las <Link href="/legal/condiciones" target="_blank" style={{ color: 'var(--c-azul)', fontWeight: 700 }}>condiciones de contratación</Link> y
+            pido que el acceso empiece ahora. Si desisto en los 14 días siguientes, me devolveréis lo pagado menos la parte del tiempo ya disfrutado.
+          </span>
+        </label>
+        {faltaAceptar && !acepta && (
+          <div style={{ fontSize: 12.5, color: 'var(--hx-b91c1c)', margin: '-4px 4px 10px' }}>Marca la casilla para poder pagar.</div>
+        )}
         <button onClick={() => empezarPago(elegido)} disabled={pagar.isPending}
           style={{ width: '100%', padding: 15, borderRadius: 14, border: 'none', background: 'var(--hxbg-0f172a)', color: 'var(--c-primario-texto)', fontSize: 14.5, fontWeight: 800, cursor: pagar.isPending ? 'wait' : 'pointer', opacity: pagar.isPending ? 0.7 : 1 }}>
           {pagar.isPending ? 'Abriendo el pago…' : `Pagar ${UNICOS.find((p) => p.id === elegido)?.precio} con tarjeta o Bizum`}
