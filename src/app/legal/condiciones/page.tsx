@@ -18,6 +18,7 @@ export default function CondicionesPage() {
       <Apartado titulo="2. Tu cuenta">
         <Lista>
           <Li>Para registrarte tienes que tener al menos 14 años y dar datos verdaderos. Para contratar un plan de pago tienes que ser mayor de edad o contar con el consentimiento de tus padres o tutores.</Li>
+          <Li>Para pagar tienes que confirmar antes tu email con el enlace que te enviamos.</Li>
           <Li>La cuenta es personal: no puedes compartirla ni ceder el acceso a otras personas.</Li>
           <Li>Eres responsable de guardar tu contraseña. Si crees que alguien la conoce, cámbiala y avísanos.</Li>
           <Li>Preparas una oposición cada vez. Durante los 5 primeros días puedes cambiarla sin límite; después tienes un cambio gratis y, a partir de ahí, un cambio cada 30 días. Tu progreso en cada oposición se conserva.</Li>
@@ -52,7 +53,7 @@ export default function CondicionesPage() {
           Tienes <b>14 días naturales</b> desde la contratación para desistir, sin dar explicaciones.
         </Destacado>
         <P>Al pagar nos pides que el acceso empiece en ese momento. Por eso, si desistes dentro de esos 14 días, te devolvemos lo que pagaste <b>menos la parte proporcional al tiempo de acceso que ya hayas tenido</b> hasta que nos comuniques que desistes (artículo 108.3 del texto refundido de la Ley General para la Defensa de los Consumidores y Usuarios).</P>
-        <P><b>Cómo desistir:</b> escríbenos a {TITULAR.email} desde el email de tu cuenta, o desde Perfil → Contactar con soporte, diciendo que desistes del contrato. Puedes usar este modelo, aunque no es obligatorio:</P>
+        <P><b>Cómo desistir:</b> en la aplicación, desde Perfil → Mi suscripción → Tus pagos → <b>Desistir del contrato</b>. Te enviaremos un justificante por email. También puedes escribirnos a {TITULAR.email} desde el email de tu cuenta, o desde Perfil → Contactar con soporte, diciendo que desistes del contrato. Puedes usar este modelo, aunque no es obligatorio:</P>
         <div style={{ borderLeft: '3px solid var(--c-borde)', paddingLeft: 12, margin: '0 0 10px', fontSize: 13.5 }}>
           <P>A la atención de {TITULAR.nombre}, {TITULAR.domicilio}, {TITULAR.email}:</P>
           <P>Por la presente le comunico que desisto de mi contrato del servicio {NOMBRE_SERVICIO}, contratado el [fecha]. Nombre: [tu nombre]. Email de la cuenta: [tu email]. Fecha: [fecha].</P>

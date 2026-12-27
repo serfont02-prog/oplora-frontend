@@ -15,6 +15,7 @@ import { useAuth } from '@/lib/auth';
 import { useAcceso, diasHasta, TEMA_GRATIS } from '@/lib/acceso';
 import { FooterNavegacion } from '@/components/ui/FooterNavegacion';
 import { ConfirmacionInferior } from '@/components/test/SalirTest';
+import AvisoEmail from '@/components/ui/AvisoEmail';
 import { BG_NEUTRAL, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, SOMBRA } from '@/styles/tokens';
 
 type IdPlan = 'mes' | 'semestre' | 'anual' | 'mensual_auto';
@@ -31,9 +32,10 @@ const INCLUIDO = [
   'Flashcards con repaso inteligente',
   'Psicotécnicos',
   'Duelos con otros opositores y la Liga OPLORA',
-  'Cambia de oposición cuando quieras',
+  'Si cambias de oposición, conservas tu progreso',
 ];
 
+const euros = (centimos: number) => (centimos / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
 const fechaLarga = (f: string | null | undefined) =>
   f ? new Date(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 
@@ -53,6 +55,10 @@ function Suscripciones() {
   // ⭐ Aceptación de las condiciones y del inicio inmediato del acceso (desistimiento), antes de pagar
   const [acepta, setAcepta] = useState(false);
   const [faltaAceptar, setFaltaAceptar] = useState(false);
+  const [faltaEmail, setFaltaEmail] = useState(false);
+  // ⭐ Desistimiento (14 días): compra elegida y resultado
+  const [desistirDe, setDesistirDe] = useState<any>(null);
+  const [desistido, setDesistido] = useState<{ devolucionCentimos: number; email: string; justificanteEnviado: boolean } | null>(null);
   const resultadoPago = searchParams.get('pago');
 
   useEffect(() => {
@@ -94,9 +100,25 @@ function Suscripciones() {
     onError: (e: any) => setError(e?.response?.data?.message ?? 'No se ha podido abrir la gestión de tu suscripción'),
   });
 
+  const desistir = useMutation({
+    mutationFn: async (id: string) => (await api.post(`/pagos/${id}/desistir`)).data,
+    onSuccess: (r) => setDesistido(r),
+    onError: (e: any) => setError(e?.response?.data?.message ?? 'No se ha podido registrar el desistimiento. Inténtalo de nuevo o escríbenos a Soporte.'),
+    onSettled: () => {
+      setDesistirDe(null);
+      qc.invalidateQueries({ queryKey: ['pagos-mios'] });
+      refetch();
+    },
+  });
+
   const empezarPago = (plan: IdPlan) => {
     setError(null);
     if (!infoPlanes?.activos) { setProntoAbierto(true); return; }
+    if (usuario?.emailVerificado === false) {
+      setFaltaEmail(true);
+      document.getElementById('confirmar-email')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     if (!acepta) {
       setFaltaAceptar(true);
       document.getElementById('aceptar-condiciones')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -185,6 +207,10 @@ function Suscripciones() {
           </div>
         </div>
 
+        {usuario.emailVerificado === false && (
+          <div id="confirmar-email" style={{ marginBottom: 14 }}><AvisoEmail resaltado={faltaEmail} /></div>
+        )}
+
         {/* Pago único */}
         <div style={{ fontSize: 13, fontWeight: 700, color: TEXT_SECONDARY, margin: '4px 4px 8px' }}>
           {motivo === 'pago' ? 'Añadir más tiempo' : 'Elige tu plan'} · tarjeta o Bizum
@@ -259,10 +285,24 @@ function Suscripciones() {
         {pagos.length > 0 && (
           <div style={{ background: 'var(--c-superficie)', borderRadius: 18, boxShadow: SOMBRA, padding: '14px 16px', marginBottom: 16 }}>
             <div style={{ fontSize: 13, fontWeight: 800, color: TEXT_PRIMARY, marginBottom: 8 }}>Tus pagos</div>
+            {desistido && (
+              <div role="status" style={{ fontSize: 12.5, lineHeight: 1.5, color: 'var(--hx-15803d)', background: 'var(--hx-f0fdf4)', borderRadius: 12, padding: '10px 12px', marginBottom: 8 }}>
+                <b>Desistimiento registrado.</b> Te devolveremos {euros(desistido.devolucionCentimos)} en un máximo de 14 días, por el mismo medio con el que pagaste.{' '}
+                {desistido.justificanteEnviado ? `Te hemos enviado el justificante a ${desistido.email}.` : 'Tienes el justificante en Contactar con soporte.'}
+              </div>
+            )}
             {pagos.map((p: any) => (
-              <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12.5, color: TEXT_SECONDARY, padding: '6px 0', borderTop: '1px solid var(--hx-f1f5f9)' }}>
+              <div key={p.id} style={{ borderTop: '1px solid var(--hx-f1f5f9)', padding: '6px 0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12.5, color: TEXT_SECONDARY }}>
                 <span>{new Date(p.creadoEn).toLocaleDateString('es-ES')} · {p.tipo === 'suscripcion' ? 'Mensual' : `${p.meses} ${p.meses === 1 ? 'mes' : 'meses'}`}</span>
-                <span style={{ fontWeight: 700, color: TEXT_PRIMARY }}>{(p.importeCentimos / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })}</span>
+                <span style={{ fontWeight: 700, color: TEXT_PRIMARY }}>{euros(p.importeCentimos)}</span>
+              </div>
+              {p.desistidoEn && <div style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 2 }}>Desististe el {fechaLarga(p.desistidoEn)}</div>}
+              {p.desistimiento && (
+                <button onClick={() => { setError(null); setDesistirDe(p); }} style={{ border: 'none', background: 'none', color: TEXT_SECONDARY, fontSize: 12, fontWeight: 600, textDecoration: 'underline', cursor: 'pointer', padding: '4px 0' }}>
+                  Desistir del contrato (hasta el {fechaLarga(p.desistimiento.hasta)})
+                </button>
+              )}
               </div>
             ))}
             <button onClick={() => portal.mutate()} style={{ marginTop: 8, border: 'none', background: 'none', color: 'var(--c-azul)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', padding: 0 }}>
@@ -286,6 +326,16 @@ function Suscripciones() {
         peligro={false}
         onCancelar={() => setProntoAbierto(false)}
         onConfirmar={() => { setProntoAbierto(false); router.push('/app/soporte'); }}
+      />
+
+      <ConfirmacionInferior
+        abierta={!!desistirDe}
+        titulo="Desistir del contrato"
+        texto={desistirDe ? `Compra: ${desistirDe.tipo === 'suscripcion' ? 'mensual con renovación automática' : `${desistirDe.meses} ${desistirDe.meses === 1 ? 'mes' : 'meses'}`}, del ${fechaLarga(desistirDe.creadoEn)}. A nombre de ${usuario.nombre}. Te devolveremos unos ${euros(desistirDe.desistimiento.devolucionCentimos)} (lo pagado menos el tiempo ya disfrutado) y perderás ahora el acceso de esta compra. Enviaremos el justificante a ${usuario.email}.` : undefined}
+        textoConfirmar={desistir.isPending ? 'Registrando…' : 'Confirmar desistimiento'}
+        textoCancelar="No, seguir en OPLORA"
+        onCancelar={() => { if (!desistir.isPending) setDesistirDe(null); }}
+        onConfirmar={() => { if (!desistir.isPending) desistir.mutate(desistirDe.id); }}
       />
 
       <FooterNavegacion usuario={usuario} oposicionId={usuario?.oposicionActiva?.id} />

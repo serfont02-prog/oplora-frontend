@@ -20,6 +20,7 @@ export function proxy(request: NextRequest) {
     '/app/registro',
     '/app/recuperar-password',
     '/app/resetear-password',
+    '/app/verificar-email',
   ];
   if (rutasPublicas.some((r) => pathname.startsWith(r))) {
     return NextResponse.next();

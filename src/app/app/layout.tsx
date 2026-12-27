@@ -23,7 +23,8 @@ export default function AppLayout({
   pathname.startsWith('/app/login') ||
   pathname.startsWith('/app/registro') ||
   pathname.startsWith('/app/recuperar-password') ||
-  pathname.startsWith('/app/resetear-password');
+  pathname.startsWith('/app/resetear-password') ||
+  pathname.startsWith('/app/verificar-email');
 
 
   useEffect(() => {

@@ -13,7 +13,7 @@ import { TEXT_MUTED, TEXT_SECONDARY } from '@/styles/tokens';
 
 const NICK_MIN = 3;
 const NICK_MAX = 10;
-const PASS_MIN = 6;
+const PASS_MIN = 8;
 
 export default function RegistroPage() {
   const router = useRouter();

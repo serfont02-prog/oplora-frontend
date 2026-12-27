@@ -10,7 +10,7 @@ export const TITULAR = {
 };
 
 export const NOMBRE_SERVICIO = 'OPLORA';
-export const WEB = 'https://oplora-frontend.vercel.app';
+export const WEB = 'https://oplora.es';
 
 // Versión de las condiciones y la privacidad. Si cambian de forma importante, sube la fecha aquí
 // y en backend/src/common/legal.ts: queda guardada la versión que aceptó cada usuario.

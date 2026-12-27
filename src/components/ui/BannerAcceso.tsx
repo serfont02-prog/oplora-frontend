@@ -5,11 +5,17 @@
 // Con renovación automática, regalo o admin no se enseña nada.
 
 import { useRouter } from 'next/navigation';
+import AvisoEmail from '@/components/ui/AvisoEmail';
 import { Crown, ChevronRight } from 'lucide-react';
 import { useAcceso, diasHasta, TEMA_GRATIS } from '@/lib/acceso';
 import { TEXT_PRIMARY, TEXT_MUTED, SOMBRA } from '@/styles/tokens';
 
+// Los dos avisos de Inicio: confirmar el email (si falta) y el estado del acceso
 export default function BannerAcceso() {
+  return <><AvisoEmail /><AvisoAcceso /></>;
+}
+
+function AvisoAcceso() {
   const router = useRouter();
   const { acceso } = useAcceso();
   if (!acceso) return null;

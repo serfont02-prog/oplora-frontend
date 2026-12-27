@@ -3,7 +3,7 @@ import './globals.css';
 import { Providers } from './providers';
 import { SCRIPT_TEMA } from '@/lib/tema';
 
-const URL_WEB = process.env.NEXT_PUBLIC_SITE_URL || 'https://oplora-frontend.vercel.app';
+const URL_WEB = process.env.NEXT_PUBLIC_SITE_URL || 'https://oplora.es';
 
 // ⭐ Título, descripción, imagen al compartir (Open Graph) e icono propios. Antes el título era
 // "OPLORA" en todas las pantallas, el icono el de Next.js y los enlaces se compartían sin vista previa.

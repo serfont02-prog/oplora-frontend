@@ -20,6 +20,7 @@ type TipoAdministracion =
 interface Usuario {
   id: string;
   email: string;
+  emailVerificado?: boolean; // ⭐ hace falta para pagar
   nombre: string;
   apellidos?: string;
   rol: string;

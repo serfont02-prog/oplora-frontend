@@ -10,7 +10,7 @@ import { PantallaAuth, CampoAuth, BotonAuth, AvisoAuth, EstadoAuth, EnlaceAuth }
 import { COLOR_MARCA } from '@/components/marca/LogoOplora';
 import { TEXT_SECONDARY } from '@/styles/tokens';
 
-const PASS_MIN = 6;
+const PASS_MIN = 8;
 
 function Comprobando() {
   return (
