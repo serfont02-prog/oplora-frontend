@@ -10,7 +10,7 @@ import LogoOplora, { COLOR_MARCA } from '@/components/marca/LogoOplora';
 import { BG_DASHBOARD, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED } from '@/styles/tokens';
 import { SOMBRA } from '@/components/auth/PantallaAuth';
 
-export const PASOS_ONBOARDING = 5;
+export const PASOS_ONBOARDING = 4;
 
 export function PantallaOnboarding({
   paso,
@@ -19,7 +19,7 @@ export function PantallaOnboarding({
   atras,
   children,
 }: {
-  /** Paso actual (1..5). Sin paso no se muestra la barra. */
+  /** Paso actual (1..4). Sin paso no se muestra la barra. */
   paso?: number;
   titulo?: React.ReactNode;
   subtitulo?: React.ReactNode;

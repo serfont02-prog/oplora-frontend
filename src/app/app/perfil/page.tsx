@@ -5,7 +5,7 @@
 // sola vez (antes salían en la cabecera y otra vez en la tarjeta de progreso).
 
 import { useAcceso, diasHasta } from '@/lib/acceso';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -88,7 +88,9 @@ function Fila({ Icon, color, bg, titulo, sub, onClick, ultima = false, peligro =
 }
 
 export default function PerfilPage() {
-  const { usuario, logout, actualizarUsuario } = useAuth();
+  const { usuario, logout, actualizarUsuario, refrescarUsuario } = useAuth();
+  // Puntos, nivel y racha al día
+  useEffect(() => { refrescarUsuario(); }, [refrescarUsuario]);
   const { acceso } = useAcceso(!!usuario);
   const router = useRouter();
   const [modalAvatar, setModalAvatar] = useState(false);

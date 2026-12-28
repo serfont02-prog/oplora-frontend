@@ -3,19 +3,17 @@
 import { useAuth } from '@/lib/auth';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { elegirConvocatoria } from '@/lib/convocatoria';
 
-import OnboardingEntrenamiento from '@/components/entrenamiento/OnboardingEntrenamiento';
 import EntrenamientoHub from '@/components/entrenamiento/EntrenamientoHub';
 import { FooterNavegacion } from '@/components/ui/FooterNavegacion';
 
 export default function EntrenamientoPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { usuario } = useAuth();
 
   const oposicionId = usuario?.oposicionActiva?.id;
-  const initialStep = searchParams.get('step');
 
   const { data: limites } = useQuery({
     queryKey: ['limites', usuario?.id],
@@ -85,20 +83,8 @@ export default function EntrenamientoPage() {
     );
   }
 
-  const convocatoriaActiva = convocatorias.find((c: any) => c.estado === 'activa') || convocatorias[0];
-
-  if (usuario.estado === 'nuevo') {
-    return (
-      <>
-        <OnboardingEntrenamiento
-          usuario={usuario}
-          oposicionId={oposicionId}
-          initialStep={initialStep}
-        />
-        <FooterNavegacion usuario={usuario} oposicionId={oposicionId} activo="practicar" />
-      </>
-    );
-  }
+  // ⭐ la convocatoria del usuario, no la «activa» de la lista (ver lib/convocatoria.ts)
+  const convocatoriaActiva = elegirConvocatoria<any>(convocatorias, usuario, oposicionId);
 
   return (
     <>

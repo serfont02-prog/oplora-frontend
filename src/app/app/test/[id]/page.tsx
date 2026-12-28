@@ -221,7 +221,9 @@ export default function TestPage({ params }: TestPageProps) {
       queryClient.invalidateQueries({ queryKey: ['ultimo-resultado'] });
       queryClient.invalidateQueries({ queryKey: ['repaso-estado'] });
 
-      router.replace(`/app/test/${oposicionId}/resultado?modo=${modo}`); // ⭐ siempre resultado, sin condicional
+      // ⭐ Con los ajustes de este test, para poder hacer otro igual desde el resultado
+      const ajustes = modo === 'repaso' || modo === 'primer_reto' ? '' : `&ajustes=${encodeURIComponent(searchParams.toString())}`;
+      router.replace(`/app/test/${oposicionId}/resultado?modo=${modo}${ajustes}`);
     } catch (error) {
       // ⭐ Si falla el guardado no dejamos al usuario atascado en la pantalla de carga
       console.error('Error al guardar el resultado del test', error);
@@ -423,6 +425,7 @@ export default function TestPage({ params }: TestPageProps) {
           convocatoria={convocatoria}
           dejarEnBlanco={dejarEnBlanco}
           titulo={titulo}
+          avisarErrores
           onSalir={salirDelTest}
         />
       )}

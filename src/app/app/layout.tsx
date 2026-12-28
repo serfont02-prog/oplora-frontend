@@ -38,7 +38,7 @@ export default function AppLayout({
     if (usuario.onboardingGeneralCompletado) return;
     if (pathname.startsWith('/app/onboarding')) return;
 
-    router.replace('/app/onboarding/objetivo');
+    router.replace('/app/onboarding/oposicion');
   }, [usuario, cargando, pathname, router, esRutaPublica]);
 
   if (esRutaPublica) {

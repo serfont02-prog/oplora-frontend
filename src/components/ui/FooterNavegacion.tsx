@@ -41,7 +41,7 @@ export function FooterNavegacion({ usuario, oposicionId, activo = 'inicio' }: { 
 
   const items = [
     { key: 'inicio', label: 'Inicio', icon: HomeIcon, onClick: () => router.push('/app/dashboard'), color: 'var(--c-azul)' },
-    { key: 'estudiar', label: 'Estudiar', icon: BookOpenIcon, onClick: () => oposicionId ? router.push(`/app/tema/${oposicionId}?modo=estudiar`) : router.push('/app/onboarding/oposicion'), color: COLOR_ESTUDIO_MARRON },
+    { key: 'estudiar', label: 'Estudiar', icon: BookOpenIcon, onClick: () => oposicionId ? router.push(`/app/tema/${oposicionId}`) : router.push('/app/onboarding/oposicion'), color: COLOR_ESTUDIO_MARRON },
     { key: 'retos', label: 'Retos', icon: FireIcon, onClick: () => router.push('/app/retos'), color: COLOR_RETOS_FOOTER },
     { key: 'practicar', label: 'Practicar', icon: ClipboardDocumentCheckIcon, onClick: irAPracticar, color: 'var(--c-azul)' },
     { key: 'alertas', label: 'Alertas', icon: BellIcon, onClick: () => router.push('/app/alertas'), color: COLOR_ALERTAS_AMARILLO },

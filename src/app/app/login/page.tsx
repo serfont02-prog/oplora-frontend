@@ -32,7 +32,7 @@ export default function LoginPage() {
   // directamente en vez de pedir otra vez la contraseña.
   useEffect(() => {
     if (cargandoSesion || cargando || !usuario) return;
-    router.replace(usuario.onboardingGeneralCompletado ? '/app/dashboard' : '/app/onboarding/objetivo');
+    router.replace(usuario.onboardingGeneralCompletado ? '/app/dashboard' : '/app/onboarding/oposicion');
   }, [cargandoSesion, cargando, usuario, router]);
 
   const entrar = async () => {
@@ -44,7 +44,7 @@ export default function LoginPage() {
     setError('');
     try {
       const res = (await login(email.trim(), password)) as any;
-      router.push(res?.usuario?.onboardingGeneralCompletado ? '/app/dashboard' : '/app/onboarding/objetivo');
+      router.push(res?.usuario?.onboardingGeneralCompletado ? '/app/dashboard' : '/app/onboarding/oposicion');
     } catch (e: any) {
       const msg = e?.response?.data?.message;
       setError(Array.isArray(msg) ? msg[0] : msg || 'Email, nick o contraseña incorrectos');

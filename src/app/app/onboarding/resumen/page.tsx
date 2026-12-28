@@ -1,11 +1,11 @@
 'use client';
 
-// ⭐ Onboarding · paso 5: resumen del plan y entrada a la app.
+// ⭐ Onboarding · paso 4: resumen y entrada a la app.
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import confetti from 'canvas-confetti';
-import { GraduationCap, CalendarCheck, Clock, Gauge, Rocket } from 'lucide-react';
+import { GraduationCap, CalendarCheck, Gauge, Rocket } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { PantallaOnboarding } from '@/components/onboarding/PantallaOnboarding';
@@ -13,12 +13,6 @@ import { AvisoAuth, BotonAuth } from '@/components/auth/PantallaAuth';
 import { COLOR_MARCA } from '@/components/marca/LogoOplora';
 import { TEXT_PRIMARY, TEXT_SECONDARY } from '@/styles/tokens';
 
-const TIEMPO: Record<string, string> = {
-  menos_1h: 'Menos de 1 hora al día',
-  '1_3h': 'De 1 a 3 horas al día',
-  mas_3h: 'Más de 3 horas al día',
-  variable: 'Depende del día',
-};
 const NIVEL: Record<number, string> = { 1: 'Empiezo de cero', 2: 'Ya llevo un tiempo', 3: 'Voy avanzado' };
 
 export default function ResumenPage() {
@@ -56,7 +50,7 @@ export default function ResumenPage() {
 
   if (errorCarga) {
     return (
-      <PantallaOnboarding paso={5} titulo="Casi listo">
+      <PantallaOnboarding paso={4} titulo="Casi listo">
         <AvisoAuth>No se ha podido cargar tu resumen. Comprueba la conexión.</AvisoAuth>
         <div style={{ marginTop: 12 }}><BotonAuth type="button" onClick={() => window.location.reload()}>Reintentar</BotonAuth></div>
       </PantallaOnboarding>
@@ -64,13 +58,13 @@ export default function ResumenPage() {
   }
 
   if (!usuario) {
-    return <PantallaOnboarding paso={5}><div style={{ height: 220 }} /></PantallaOnboarding>;
+    return <PantallaOnboarding paso={4}><div style={{ height: 220 }} /></PantallaOnboarding>;
   }
 
   const opo = usuario.oposicionActiva;
   if (!opo) {
     return (
-      <PantallaOnboarding paso={5} titulo="Te falta elegir tu oposición" subtitulo="La necesitamos para preparar tu temario, tus tests y tu plan.">
+      <PantallaOnboarding paso={4} titulo="Te falta elegir tu oposición" subtitulo="La necesitamos para preparar tu temario y tus tests.">
         <BotonAuth type="button" onClick={() => router.push('/app/onboarding/oposicion')}>Elegir oposición</BotonAuth>
       </PantallaOnboarding>
     );
@@ -78,12 +72,11 @@ export default function ResumenPage() {
 
   const filas = [
     { icono: CalendarCheck, label: 'Convocatoria', valor: opo.convocatoriaActiva?.anyo ? String(opo.convocatoriaActiva.anyo) : null },
-    { icono: Clock, label: 'Tiempo de estudio', valor: TIEMPO[usuario.tiempoDisponible] ?? null },
     { icono: Gauge, label: 'Tu nivel', valor: NIVEL[Number(opo.nivelExperiencia)] ?? null },
   ].filter((f) => f.valor);
 
   return (
-    <PantallaOnboarding paso={5} atras="/app/onboarding/minireto" titulo="¡Ya tienes tu plan!" subtitulo="Todo listo. Ahora toca empezar.">
+    <PantallaOnboarding paso={4} atras="/app/onboarding/minireto" titulo="¡Todo listo!" subtitulo="Ya puedes empezar a estudiar.">
       <div style={{ background: 'var(--hxhero-0f172a)', borderRadius: 18, padding: 16, color: 'white', marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <span style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(31,124,255,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>

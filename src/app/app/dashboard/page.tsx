@@ -5,14 +5,16 @@ import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { elegirConvocatoria } from '@/lib/convocatoria';
+import PrimerosPasos, { AvisoVuelta, useDatosInicio } from '@/components/inicio/PrimerosPasos';
 // ⭐ Una sola familia de iconos (lucide). Se importan con los nombres que tenían los de
 // heroicons para no tocar cada uso.
 import {
   Newspaper, FileText, Scale, Sparkles, X, Flame, CalendarCheck, ChevronRight, ChevronDown,
   Settings as Cog6ToothIcon, Archive as ArchiveBoxIcon, ClipboardList as ClipboardDocumentListIcon,
   Bell as BellIcon, Landmark as BuildingLibraryIcon, Building2 as BuildingOffice2Icon, Briefcase as BriefcaseIcon,
-  Home as HomeIcon, BookOpen as BookOpenIcon, Swords as FireIcon, Layers as ArrowPathIcon,
+  Swords as FireIcon, Layers as ArrowPathIcon,
   ClipboardCheck as ClipboardDocumentCheckIcon,
 } from 'lucide-react';
 import ModalHacerTest from '@/components/entrenamiento/ModalHacerTest';
@@ -57,9 +59,11 @@ const getIconoAdministracion = (tipo: string) => {
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { usuario, cargando } = useAuth();
+  const { usuario, cargando, refrescarUsuario } = useAuth();
 
-  const tipo = usuario?.estado ?? 'nuevo';
+  // Puntos, nivel y racha al día cada vez que se vuelve a Inicio
+  useEffect(() => { refrescarUsuario(); }, [refrescarUsuario]);
+
   const oposicionId = usuario?.oposicionActiva?.id;
 
   const { data: convocatorias = [] } = useQuery({
@@ -108,9 +112,7 @@ const ultimaConvocatoria = useMemo(() => {
           gap: 16,
         }}
       >
-        {tipo === 'nuevo' && <DashboardNuevo usuario={usuario} oposicionId={oposicionId} />}
-        {tipo === 'activo' && <DashboardActivo usuario={usuario} oposicionId={oposicionId} />}
-        {tipo === 'inactivo' && <DashboardInactivo usuario={usuario} oposicionId={oposicionId} />}
+        <ContenidoInicio usuario={usuario} oposicionId={oposicionId} />
       </main>
 
       <FooterNavegacion usuario={usuario} oposicionId={oposicionId} />
@@ -299,138 +301,22 @@ function Widget({ titulo, accion, children, sinCaja = false }: { titulo?: string
 }
 
 /* -------------------------------------------------------
-   DASHBOARD: NUEVO
+   CONTENIDO DE INICIO (el mismo para todos)
+   ⭐ Antes había tres (nuevo, activo e inactivo): se podía ser «nuevo» para siempre y el de
+   inactivo no salía nunca. A quien empieza se le añaden los primeros pasos y a quien lleva
+   7 días sin estudiar, un aviso para volver.
 ------------------------------------------------------- */
 
-function DashboardNuevo({ usuario, oposicionId }: any) {
+function ContenidoInicio({ usuario, oposicionId }: { usuario: any; oposicionId?: string }) {
   const router = useRouter();
-
-  const irAPrimerEntrenamiento = () => {
-    if (!oposicionId) { router.push('/app/onboarding/oposicion'); return; }
-    router.push('/app/entrenamiento');
-  };
+  const { data: inicio } = useDatosInicio(oposicionId);
+  const dias = inicio?.diasSinEstudiar ?? 0;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-
-    <BannerAcceso />
-      <WidgetRepasosHoy oposicionId={oposicionId} router={router} />
-      <WidgetNoticias oposicionId={oposicionId} convocatoriaId={usuario?.oposicionActiva?.convocatoriaActiva?.id} router={router} />
-
-      {/* Hero — CTA principal */}
-      <div style={{ background: 'var(--c-hero)', borderRadius: 18, padding: '20px 18px', color: 'white', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span style={{ fontSize: 17, fontWeight: 700 }}>Vamos a empezar</span>
-        <span style={{ fontSize: 13, color: '#94a3b8' }}>Hoy comienza tu camino al éxito</span>
-        <button
-          onClick={irAPrimerEntrenamiento}
-          style={{
-            marginTop: 8, width: '100%', borderRadius: 999, border: 'none',
-            padding: '13px 16px', background: 'var(--c-boton-claro)', color: '#0f172a',
-            fontSize: 14, fontWeight: 700, cursor: 'pointer',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-          }}
-        >
-          <span style={{ fontSize: 10, fontWeight: 700, background: '#f1f5f9', padding: '2px 7px', borderRadius: 999, letterSpacing: '0.05em' }}>
-            PASO 1
-          </span>
-          Tu primer entrenamiento →
-        </button>
-      </div>
-
-      {/* Widget: Empezar a explorar */}
-      <Widget titulo="Empezar a explorar">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <button
-            onClick={() => oposicionId ? router.push(`/app/tema/${oposicionId}`) : router.push('/app/onboarding/oposicion')}
-            style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px', borderRadius: 14, border: 'none', background: 'var(--c-superficie-2)', cursor: 'pointer', textAlign: 'left' }}
-          >
-            <div style={{ width: 38, height: 38, borderRadius: 11, background: 'var(--c-azul-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <BookOpenIcon style={{ width: 18, height: 18, color: COLOR_ESTUDIAR }} />
-            </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: TEXT_PRIMARY }}>Mi temario</div>
-              <div style={{ fontSize: 11, color: TEXT_MUTED }}>Consulta todos los temas de tu oposición</div>
-            </div>
-          </button>
-
-          <button
-            onClick={() => router.push(`/app/oposicion/${oposicionId}/historial`)}
-            style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px', borderRadius: 14, border: 'none', background: 'var(--c-superficie-2)', cursor: 'pointer', textAlign: 'left' }}
-          >
-            <div style={{ width: 38, height: 38, borderRadius: 11, background: 'var(--c-verde-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <FileText size={17} color="var(--c-verde)" />
-            </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: TEXT_PRIMARY }}>Convocatorias y exámenes</div>
-              <div style={{ fontSize: 11, color: TEXT_MUTED }}>Consulta convocatorias anteriores</div>
-            </div>
-          </button>
-        </div>
-      </Widget>
-
-      {/* Widget: Primeros pasos */}
-      <Widget titulo="Primeros pasos">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {['Empieza un reto', 'Explora el temario', 'Practica con exámenes'].map((paso, i) => (
-            <div key={paso} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--c-superficie-2)', color: TEXT_MUTED, fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                {i + 1}
-              </div>
-              <span style={{ fontSize: 13, color: TEXT_SECONDARY }}>{paso}</span>
-            </div>
-          ))}
-        </div>
-      </Widget>
-
-      <SeccionOplo usuario={usuario} />
-    </div>
-  );
-}
-
-/* -------------------------------------------------------
-   DASHBOARD: ACTIVO
-------------------------------------------------------- */
-
-export function DashboardActivo({ usuario, oposicionId }: { usuario: any; oposicionId?: string }) {
-  const router = useRouter();
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-
+      {dias >= 7 && <AvisoVuelta dias={dias} />}
       <BannerAcceso />
-      <WidgetRepasosHoy oposicionId={oposicionId} router={router} />
-      <WidgetNoticias oposicionId={oposicionId} convocatoriaId={usuario?.oposicionActiva?.convocatoriaActiva?.id} router={router} />
-      <WidgetSeguirEstudiando oposicionId={oposicionId} router={router} />
-      <WidgetAccionesRapidas usuario={usuario} oposicionId={oposicionId} router={router} />
-      <TarjetaLiga soloSiRelevante />
-      <SeccionOplo usuario={usuario} />
-    </div>
-  );
-}
-
-/* -------------------------------------------------------
-   DASHBOARD: INACTIVO
-------------------------------------------------------- */
-
-export function DashboardInactivo({ usuario, oposicionId }: { usuario: any; oposicionId?: string }) {
-  const router = useRouter();
-
-  // ⭐ El aviso de racha perdida va primero (antes quedaba al final). Se quita el bloque
-  // "Mi progreso general", que mostraba un 32 % inventado.
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ background: 'var(--c-hero)', borderRadius: 18, padding: '18px 16px', color: 'white', display: 'flex', flexDirection: 'column', gap: 6, boxShadow: SOMBRA }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 16, fontWeight: 700 }}><Flame size={17} color="#FB923C" /> Has perdido tu racha</span>
-        <span style={{ fontSize: 13, color: '#94a3b8' }}>No pasa nada: hoy es un buen día para volver.</span>
-        <button
-          onClick={() => router.push('/app/entrenamiento')}
-          style={{ marginTop: 8, width: '100%', borderRadius: 12, border: 'none', padding: '12px 16px', background: 'var(--c-boton-claro)', color: '#0f172a', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}
-        >
-          Empezar un test rápido
-        </button>
-      </div>
-
-      <BannerAcceso />
+      {oposicionId && inicio?.primerosPasos && <PrimerosPasos oposicionId={oposicionId} datos={inicio.primerosPasos} />}
       <WidgetRepasosHoy oposicionId={oposicionId} router={router} />
       <WidgetNoticias oposicionId={oposicionId} convocatoriaId={usuario?.oposicionActiva?.convocatoriaActiva?.id} router={router} />
       <WidgetSeguirEstudiando oposicionId={oposicionId} router={router} />
@@ -743,7 +629,8 @@ function WidgetAccionesRapidas({ usuario, oposicionId, router }: any) {
     queryFn: async () => (await api.get(`/convocatorias/oposicion/${oposicionId}`)).data,
     enabled: !!oposicionId,
   });
-  const convocatoria = convocatorias.find((c: any) => c.estado === 'activa') ?? convocatorias[0];
+  // ⭐ la convocatoria del usuario, no la «activa» de la lista (ver lib/convocatoria.ts)
+  const convocatoria = elegirConvocatoria<any>(convocatorias, usuario, oposicionId);
 
   const { data: limites } = useQuery({
     queryKey: ['limites', usuario?.id],

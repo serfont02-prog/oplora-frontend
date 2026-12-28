@@ -1,6 +1,6 @@
 'use client';
 
-// ⭐ Onboarding · paso 2: elegir oposición (Estado / Comunidad / Empresa pública → área → subgrupo).
+// ⭐ Onboarding · paso 1: elegir oposición (Estado / Comunidad / Empresa pública → área → subgrupo).
 // Se reutiliza desde Ajustes > Cambiar de oposición (?modo=cambiar) sin el resto del embudo.
 // - Solo se ofrecen oposiciones publicadas (antes salían también las que estaban en preparación).
 // - Cada opción muestra cuántas oposiciones hay y las que no tienen ninguna salen desactivadas,
@@ -357,7 +357,7 @@ function OnboardingOposicionPage() {
   }
 
   return (
-    <PantallaOnboarding paso={2} atras="/app/onboarding/objetivo" titulo="Elige tu oposición" subtitulo="Te ayudamos a encontrarla en unos pocos toques.">
+    <PantallaOnboarding paso={1} titulo="Elige tu oposición" subtitulo="Te ayudamos a encontrarla en unos pocos toques.">
       {contenido}
     </PantallaOnboarding>
   );

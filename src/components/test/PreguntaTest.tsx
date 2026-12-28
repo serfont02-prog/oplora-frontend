@@ -5,9 +5,10 @@
 // para salir y color verde de "Test".
 
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, XCircle, X, Lightbulb } from 'lucide-react';
+import { CheckCircle2, XCircle, X, Lightbulb, Timer } from 'lucide-react';
 import { BG_DASHBOARD as BG_APP, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED } from '@/styles/tokens';
 import { ContenidoOpcion, ImagenEnunciado, opcionesConFigura } from '@/components/psicotecnicos/ContenidoPsico';
+import AvisarError from '@/components/avisos/AvisarError';
 import { BotonSalirTest, ConfirmacionInferior } from '@/components/test/SalirTest';
 
 const SOMBRA = 'var(--c-sombra)';
@@ -15,6 +16,7 @@ const COLOR_TEST = 'var(--hx-4d7c0f)';
 const LETRAS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 interface Pregunta {
+  id?: string;
   enunciado: string;
   opciones: string[];
   correcta?: number;
@@ -45,6 +47,8 @@ type Props = {
   enviando?: boolean;
   // ⭐ Psicotécnicos: respeta los saltos de línea del enunciado (series, listas de datos…)
   respetarSaltos?: boolean;
+  // ⭐ «Avisar de un error» al ver la corrección (solo preguntas del banco de test)
+  avisarErrores?: boolean;
 };
 
 export default function PreguntaTest({
@@ -66,18 +70,23 @@ export default function PreguntaTest({
   avisoSalir = 'Perderás el progreso de este test.',
   enviando = false,
   respetarSaltos = false,
+  avisarErrores = false,
 }: Props) {
   const pregunta = preguntas[preguntaActual];
   const [confirmarSalir, setConfirmarSalir] = useState(false);
+  const [tiempoAgotado, setTiempoAgotado] = useState(false);
 
   const tiempoTotal = tiempoPorPregunta === '30s' ? 30 : tiempoPorPregunta === '60s' ? 60 : null;
   const [tiempoRestante, setTiempoRestante] = useState<number | null>(tiempoTotal);
   const timeoutRef = useRef<any>(null);
+  const siguienteRef = useRef(siguiente);
+  useEffect(() => { siguienteRef.current = siguiente; });
 
   // Cuenta atrás por pregunta: el intervalo solo descuenta. Lo que pasa al llegar a 0 va en otro
   // efecto (antes se hacía dentro del setState, que React puede ejecutar dos veces).
   // Al cambiar de pregunta: reloj a tope y se cancela el avance automático pendiente.
   useEffect(() => {
+    setTiempoAgotado(false);
     if (!tiempoTotal) return;
     setTiempoRestante(tiempoTotal);
     return () => { clearTimeout(timeoutRef.current); };
@@ -93,18 +102,19 @@ export default function PreguntaTest({
 
   useEffect(() => {
     if (!tiempoTotal || tiempoRestante !== 0 || respondida) return;
+    // ⭐ Se acabó el tiempo: cuenta la opción que esté marcada (antes se perdía y quedaba en blanco).
+    const cerrar = seleccionada !== null ? comprobar : dejarEnBlanco;
     if (!mostrarExplicaciones) {
-      dejarEnBlanco?.(false);
-      siguiente();
+      cerrar?.(false);
+      // Igual que los botones: un instante para que se guarde la respuesta antes de avanzar
+      timeoutRef.current = setTimeout(siguienteRef.current, 100);
       return;
     }
-    dejarEnBlanco?.();
-    timeoutRef.current = setTimeout(() => siguiente(), 2000);
+    // Con explicaciones no se avanza solo: se lee con calma y se pulsa «Siguiente»
+    setTiempoAgotado(true);
+    cerrar?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tiempoRestante]);
-
-  // (El avance automático tras agotar el tiempo se cancela solo al cambiar de pregunta: antes se
-  // cancelaba al marcarse como respondida, que ocurre justo al agotarse, y nunca avanzaba.)
 
   if (!pregunta) return null;
 
@@ -185,9 +195,6 @@ export default function PreguntaTest({
             {pregunta.enunciado}
           </div>
           <ImagenEnunciado src={pregunta.imagenUrl} />
-          {pregunta.articulo && (
-            <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 8 }}>{pregunta.articulo}</div>
-          )}
         </div>
 
         {/* Opciones */}
@@ -222,13 +229,26 @@ export default function PreguntaTest({
           })}
         </div>
 
-        {/* Explicación */}
-        {respondida && mostrarExplicaciones && pregunta.explicacion && (
-          <div style={{ marginTop: 14, background: 'var(--c-superficie)', borderRadius: 16, padding: 16, boxShadow: SOMBRA, display: 'flex', gap: 10 }}>
-            <Lightbulb size={17} color={COLOR_TEST} style={{ flexShrink: 0, marginTop: 2 }} />
-            <div style={{ fontSize: 14, color: 'var(--hx-374151)', lineHeight: 1.65 }}>{pregunta.explicacion}</div>
+        {respondida && tiempoAgotado && (
+          <div role="status" style={{ marginTop: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontSize: 13, fontWeight: 600, color: 'var(--hx-b45309)' }}>
+            <Timer size={15} /> Se acabó el tiempo{seleccionada === null ? ': queda en blanco' : ': cuenta la que tenías marcada'}
           </div>
         )}
+
+        {/* Explicación. ⭐ El artículo sale aquí, con su ley: antes salía bajo la pregunta y daba pistas. */}
+        {respondida && mostrarExplicaciones && (pregunta.explicacion || pregunta.articulo) && (
+          <div style={{ marginTop: 14, background: 'var(--c-superficie)', borderRadius: 16, padding: 16, boxShadow: SOMBRA, display: 'flex', gap: 10 }}>
+            <Lightbulb size={17} color={COLOR_TEST} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div style={{ fontSize: 14, color: 'var(--hx-374151)', lineHeight: 1.65 }}>
+              {pregunta.explicacion}
+              {pregunta.articulo && (
+                <div style={{ fontSize: 12, fontWeight: 700, color: TEXT_SECONDARY, marginTop: pregunta.explicacion ? 6 : 0 }}>{pregunta.articulo}</div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {respondida && avisarErrores && <div style={{ marginTop: 6 }}><AvisarError tipo="pregunta" id={pregunta.id} /></div>}
       </div>
 
       {/* Botones fijos abajo */}

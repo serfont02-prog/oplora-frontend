@@ -1,6 +1,6 @@
 'use client';
 
-// ⭐ Onboarding · paso 3: nivel de partida en la oposición elegida.
+// ⭐ Onboarding · paso 2: nivel de partida en la oposición elegida.
 // Antes el nivel elegido no se guardaba en ningún sitio; ahora se guarda en la oposición
 // activa (nivelExperiencia) y el mini reto del paso siguiente se adapta a él.
 
@@ -25,7 +25,7 @@ export default function ExperienciaPage() {
   const [error, setError] = useState('');
   const oposicionId = usuario?.oposicionActiva?.id;
 
-  // Sin oposición elegida no hay dónde guardar el nivel: de vuelta al paso 2.
+  // Sin oposición elegida no hay dónde guardar el nivel: de vuelta al paso 1.
   useEffect(() => {
     if (usuario && !oposicionId) router.replace('/app/onboarding/oposicion');
   }, [usuario, oposicionId, router]);
@@ -46,10 +46,10 @@ export default function ExperienciaPage() {
 
   return (
     <PantallaOnboarding
-      paso={3}
+      paso={2}
       atras="/app/onboarding/oposicion"
       titulo="¿Desde dónde empiezas?"
-      subtitulo={usuario?.oposicionActiva?.nombre ? <>En <strong>{usuario.oposicionActiva.nombre}</strong>. Así nos adaptamos a tu nivel.</> : 'Así nos adaptamos a tu nivel.'}
+      subtitulo={usuario?.oposicionActiva?.nombre ? <>En <strong>{usuario.oposicionActiva.nombre}</strong>. Para conocerte un poco mejor.</> : 'Para conocerte un poco mejor.'}
     >
       <ListaOpciones>
         {OPCIONES.map((o) => (

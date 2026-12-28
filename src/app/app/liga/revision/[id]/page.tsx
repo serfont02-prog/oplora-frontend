@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Check, X as XIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ContenidoOpcion, ImagenEnunciado } from '@/components/psicotecnicos/ContenidoPsico';
+import AvisarError from '@/components/avisos/AvisarError';
 import { useAuth } from '@/lib/auth';
 import { COLOR_LIGA, BG_LIGA, formatoNota, formatoPuntos, formatoTiempo, mensajeError } from '@/components/liga/ligaUtils';
 
@@ -158,6 +159,7 @@ export default function RevisionJornadaPage() {
                       {p.explicacion}
                     </div>
                   )}
+                  {p.origen === 'test' && <AvisarError tipo="pregunta" id={p.id} />}
                 </div>
               );
             })}

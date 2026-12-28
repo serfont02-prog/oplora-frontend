@@ -392,7 +392,7 @@ export default function TemaPage() {
           <div style={{ fontSize: 13, color: TEXT_SECONDARY, marginBottom: 16 }}>
             {convocatoriasError || temasError ? 'Comprueba la conexión e inténtalo de nuevo.' : 'Puede que el temario de tu convocatoria haya cambiado.'}
           </div>
-          <button onClick={() => router.push(`/app/tema/${oposicionId}?modo=estudiar`)} style={{ width: '100%', padding: 12, background: 'var(--hxbg-0f172a)', color: 'var(--c-primario-texto)', border: 'none', borderRadius: 12, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+          <button onClick={() => router.push(`/app/tema/${oposicionId}`)} style={{ width: '100%', padding: 12, background: 'var(--hxbg-0f172a)', color: 'var(--c-primario-texto)', border: 'none', borderRadius: 12, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
             Ir al temario
           </button>
         </div>
@@ -447,7 +447,7 @@ export default function TemaPage() {
       {/* Cabecera fija: volver al temario y cambiar de tema */}
       <div style={{ position: 'sticky', top: 0, zIndex: 20, background: BG_APP, padding: '12px 1.25rem 8px' }}>
         <div style={{ maxWidth: 560, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-          <BotonRedondo onClick={() => router.push(`/app/tema/${oposicionId}?modo=estudiar`)} label="Volver al temario">
+          <BotonRedondo onClick={() => router.push(`/app/tema/${oposicionId}`)} label="Volver al temario">
             <ArrowLeft size={18} color={TEXT_PRIMARY} />
           </BotonRedondo>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -668,7 +668,7 @@ export default function TemaPage() {
                   </div>
                   <div>
                     <div style={{ fontSize: 14, fontWeight: 600, color: TEXT_PRIMARY }}>{subiendoApunte ? 'Subiendo…' : 'Subir un apunte'}</div>
-                    <div style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 1 }}>PDF, Word o imagen</div>
+                    <div style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 1 }}>PDF o imagen</div>
                   </div>
                 </button>
               </Caja>
@@ -816,7 +816,7 @@ export default function TemaPage() {
                 <FilaLista
                   ultima={false} Icon={Layers} color={COLOR_FC} bg={COLOR_FC_BG}
                   titulo={`${statsFC?.dominadas ?? 0} de ${totalFC} flashcards dominadas`}
-                  sub={`${statsFC?.dudosas ?? 0} dudosas · ${statsFC?.sinVer ?? 0} sin ver`}
+                  sub={`${statsFC?.dudosas ?? 0} dudosas · ${statsFC?.noDominadas ?? 0} falladas · ${statsFC?.sinVer ?? 0} sin ver`}
                   derecha={<span />}
                 />
                 <FilaLista

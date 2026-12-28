@@ -63,7 +63,7 @@ export default function RegistroPage() {
         password: form.password,
         aceptaCondiciones: true,
       });
-      router.push('/app/onboarding/objetivo');
+      router.push('/app/onboarding/oposicion');
     } catch (e: any) {
       const msg = e?.response?.data?.message;
       setError(Array.isArray(msg) ? msg[0] : msg || 'No se ha podido crear la cuenta. Inténtalo de nuevo.');

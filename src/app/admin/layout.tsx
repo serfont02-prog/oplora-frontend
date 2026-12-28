@@ -3,8 +3,10 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { FileText, Users, BarChart2, BookOpen, Home, ChevronRight, LogOut, Newspaper, Settings,Layers, BookMarked, LifeBuoy, Brain, Trophy, ScrollText, Smartphone, BookCopy, ClipboardList } from 'lucide-react';
+import { FileText, Users, BarChart2, BookOpen, Home, ChevronRight, LogOut, Newspaper, Settings,Layers, BookMarked, LifeBuoy, Brain, Trophy, ScrollText, Smartphone, BookCopy, ClipboardList, Flag } from 'lucide-react';
 import { BG_NEUTRAL } from '@/styles/tokens';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
 const navItems = [
@@ -13,6 +15,7 @@ const navItems = [
   { href: '/admin/leyes', label: 'Leyes', icon: BookOpen },
   { href: '/admin/noticias', label: 'Noticias', icon: Newspaper },
   { href: '/admin/soporte', label: 'Soporte', icon: LifeBuoy },
+  { href: '/admin/avisos', label: 'Avisos de error', icon: Flag },
   { href: '/admin/usuarios', label: 'Usuarios', icon: Users },
   { href: '/admin/estadisticas', label: 'Estadísticas', icon: BarChart2 },
   { href: '/admin/boe', label: 'BOE', icon: ScrollText },
@@ -42,6 +45,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const { usuario, cargando, logout } = useAuth();
   const esAdmin = usuario?.rol === 'admin';
+  // ⭐ Preguntas y flashcards con avisos de error por revisar
+  const { data: avisosPendientes = 0 } = useQuery<number>({
+    queryKey: ['avisos-error-total'],
+    queryFn: async () => (await api.get('/avisos-error/admin/total')).data?.total ?? 0,
+    enabled: esAdmin,
+    staleTime: 60_000,
+  });
 
   // ⭐ Antes el panel se pintaba a cualquiera con sesión (las acciones fallaban en el
   // servidor, pero se veía todo el panel). Ahora: sin sesión → login; sin rol admin → la app.
@@ -103,6 +113,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               >
                 <Icon size={15} />
                 {label}
+                {href === '/admin/avisos' && avisosPendientes > 0 && (
+                  <span aria-label={`${avisosPendientes} por revisar`} style={{ fontSize: 11, fontWeight: 600, lineHeight: '18px', minWidth: 18, padding: '0 5px', boxSizing: 'border-box', borderRadius: 999, background: '#dc2626', color: 'white', textAlign: 'center' }}>{avisosPendientes}</span>
+                )}
                 {active && <ChevronRight size={12} style={{ marginLeft: 'auto', opacity: 0.5 }} />}
               </Link>
             );

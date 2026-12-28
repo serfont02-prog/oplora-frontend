@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, X, Clock, Timer, CheckCircle2, XCircle, MinusCircle, ChevronDown, Lightbulb, Grid3x3, Send, Ban, AlertTriangle, BookX } from 'lucide-react';
 import { BG_DASHBOARD as BG_APP, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED } from '@/styles/tokens';
+import AvisarError from '@/components/avisos/AvisarError';
 import { BotonSalirTest, ConfirmacionInferior } from '@/components/test/SalirTest';
 
 export const COLOR_SIMULACRO = 'var(--hx-6b5f3e)';
@@ -478,6 +479,7 @@ function ResultadoSimulacro({ resultado, preguntas, respuestas, segundos, titulo
                             <span>{f.d.explicacion}</span>
                           </div>
                         )}
+                        <AvisarError tipo="pregunta" id={f.d?.preguntaId} />
                       </div>
                     )}
                   </div>

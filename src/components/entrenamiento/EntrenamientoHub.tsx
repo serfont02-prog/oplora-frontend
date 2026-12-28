@@ -4,7 +4,7 @@
 // directamente sobre el fondo, títulos suaves y una sola familia de iconos (lucide) con el mismo
 // icono y color por actividad que en el resto de la app:
 //   Test → ClipboardCheck (verde) · Flashcards → Layers (morado) · Psicotécnicos → Brain (índigo)
-//   Simulacro → Timer · Repaso → Target · Racha → Flame
+//   Simulacro → Timer · Repaso → Target
 
 import { pedirSuscripcion } from '@/lib/acceso';
 import { useEstadoRepaso, nPreguntas, cuandoToca } from '@/lib/repaso';
@@ -12,13 +12,13 @@ import BannerAcceso from '@/components/ui/BannerAcceso';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { ClipboardCheck, Layers, Brain, Timer, Target, Flame, ChevronRight, Lock } from 'lucide-react';
+import { ClipboardCheck, Layers, Brain, Timer, Target, ChevronRight, Lock } from 'lucide-react';
 import { api } from '@/lib/api';
 import WidgetProgresoGlobal from '@/components/widgets/WidgetProgreso';
 import ModalHacerTest from './ModalHacerTest';
 import { AvatarPerfil } from '@/components/AvatarUsuarioPerfil';
 
-import { TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, COLOR_FC, COLOR_FC_BG, COLOR_PSICO, COLOR_PSICO_BG, COLOR_RETOS } from '@/styles/tokens';
+import { TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, COLOR_FC, COLOR_FC_BG, COLOR_PSICO, COLOR_PSICO_BG } from '@/styles/tokens';
 
 const BG_APP = 'var(--c-bg-dashboard)';
 const SOMBRA = 'var(--c-sombra)';
@@ -49,8 +49,6 @@ export default function EntrenamientoHub({ usuario, oposicion, convocatoria, lim
       <div style={{ maxWidth: '560px', margin: '0 auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '18px' }}>
 
         <HeroEntrenamiento oposicion={oposicion} usuario={usuario} router={router} />
-
-        {usuario.estado === 'inactivo' && <AvisoRacha onClick={() => setModalTest(true)} />}
 
         {oposicion?.id && (
           <WidgetProgresoGlobal ubicacion="entrenamiento_progreso" oposicionId={oposicion.id} convocatoriaId={convocatoria?.id} />
@@ -119,23 +117,6 @@ function HeroEntrenamiento({ oposicion, usuario, router }: any) {
         <AvatarPerfil usuario={usuario} size={44} />
       </button>
     </div>
-  );
-}
-
-/** Usuarios inactivos: aviso arriba para retomar la racha con un test. */
-function AvisoRacha({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', background: 'var(--c-superficie)', border: 'none', borderRadius: 18, padding: 14, boxShadow: SOMBRA, cursor: 'pointer' }}
-    >
-      <IconoActividad Icon={Flame} color={COLOR_RETOS} bg="var(--hx-fff1e8)" />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: TEXT_PRIMARY }}>Recupera tu racha</div>
-        <div style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 1 }}>Haz un test hoy y vuelve a sumar días seguidos</div>
-      </div>
-      <ChevronRight size={16} color="var(--hx-c4c9d2)" />
-    </button>
   );
 }
 

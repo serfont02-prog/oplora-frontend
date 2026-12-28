@@ -107,7 +107,6 @@ export default function TemarioOposicionPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const oposicionId = params.oposicionId as string;
-  const modoEstudiar = searchParams.get('modo') === 'estudiar';
   const { usuario, cargando } = useAuth();
   const { acceso } = useAcceso(!!usuario);
 
@@ -290,7 +289,7 @@ export default function TemarioOposicionPage() {
             )}
 
             {/* Continúa donde lo dejaste */}
-            {modoEstudiar && ultimoTema?.numeroTema && !busqueda && (
+            {ultimoTema?.numeroTema && !busqueda && (
               <button
                 onClick={() => irATema(ultimoTema.numeroTema)}
                 style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', background: 'var(--c-superficie)', border: 'none', borderRadius: 18, padding: 14, boxShadow: SOMBRA, cursor: 'pointer' }}
@@ -356,11 +355,11 @@ export default function TemarioOposicionPage() {
                     return (
                       <button
                         key={tema.id}
-                        onClick={() => modoEstudiar && irATema(tema.numero)}
+                        onClick={() => irATema(tema.numero)}
                         style={{
                           width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', textAlign: 'left',
                           background: 'none', border: 'none', borderBottom: i < temasFiltrados.length - 1 ? `1px solid ${BORDER}` : 'none',
-                          cursor: modoEstudiar ? 'pointer' : 'default',
+                          cursor: 'pointer',
                         }}
                       >
                         <div style={{ position: 'relative', width: 44, height: 44, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -388,7 +387,7 @@ export default function TemarioOposicionPage() {
                         </div>
                         {temaBloqueado(acceso, tema.numero)
                           ? <Lock size={15} color="var(--hx-9ca3af)" style={{ flexShrink: 0 }} />
-                          : modoEstudiar && <ChevronRight size={16} color="var(--hx-c4c9d2)" style={{ flexShrink: 0 }} />}
+                          : <ChevronRight size={16} color="var(--hx-c4c9d2)" style={{ flexShrink: 0 }} />}
                       </button>
                     );
                   })}
@@ -493,7 +492,7 @@ export default function TemarioOposicionPage() {
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14, fontWeight: 600, color: TEXT_PRIMARY }}>{subiendoApunte ? 'Subiendo…' : 'Subir un apunte'}</div>
-                    <div style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 1 }}>PDF, Word o imagen</div>
+                    <div style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 1 }}>PDF o imagen</div>
                   </div>
                 </button>
               </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
 
@@ -67,6 +67,8 @@ interface AuthContextType {
   logout: () => void;
   cargando: boolean;
   actualizarUsuario: (data: Partial<Usuario>) => void; 
+  /** Vuelve a pedir el usuario al servidor (puntos, nivel, racha…). */
+  refrescarUsuario: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -109,6 +111,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const actualizarUsuario = (data: Partial<Usuario>) => {
     setUsuario((prev) => (prev ? { ...prev, ...data } : prev));
   };
+
+  // ⭐ Los puntos, el nivel y la racha cambian al estudiar: Inicio y Perfil los piden al entrar
+  // (antes no se actualizaban hasta recargar la app).
+  const refrescarUsuario = useCallback(async () => {
+    try {
+      const { data } = await api.get('/usuarios/me');
+      setUsuario((prev) => (prev && prev.id === data.id ? { ...prev, ...data } : prev));
+    } catch { /* se queda con lo que había */ }
+  }, []);
 
   // Cada vez que cambian los datos del usuario se actualiza la copia guardada.
   useEffect(() => {
@@ -212,6 +223,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         logout,
         cargando,
         actualizarUsuario, // ⭐ Ahora sí está expuesto
+        refrescarUsuario,
       }}
     >
       {children}

@@ -54,7 +54,7 @@ function Donut({ porcentaje, color, size, grosor }: { porcentaje: number; color:
 
 /** Círculo flotante con aro (igual que las estadísticas de Practicar). */
 function CirculoDato({ valor, porcentaje, color, label, sub }: { valor: string; porcentaje: number; color: string; label: string; sub: string }) {
-  const D = 78;
+  const D = 72;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, minWidth: 0 }}>
       <div style={{ position: 'relative', width: D, height: D, borderRadius: '50%', background: 'var(--c-superficie)', boxShadow: SOMBRA, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -148,6 +148,7 @@ function Flashcards() {
   const totalFC = stats?.total ?? 0;
   const dominadas = Math.min(stats?.dominadas ?? 0, totalFC);
   const dudosas = stats?.dudosas ?? 0;
+  const falladas = stats?.noDominadas ?? 0;
   const sinVer = stats?.sinVer ?? 0;
   const pct = (n: number) => (totalFC > 0 ? Math.min(100, Math.round((n / totalFC) * 100)) : 0);
 
@@ -246,10 +247,12 @@ function Flashcards() {
               <span style={{ fontSize: 13, fontWeight: 600, color: TEXT_SECONDARY }}>Mi progreso</span>
               <span style={{ fontSize: 11, color: TEXT_MUTED }}>{totalFC.toLocaleString('es-ES')} flashcards en total</span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, padding: '0 4px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
               <CirculoDato valor={`${pct(dominadas)}%`} porcentaje={pct(dominadas)} color={COLOR_FC} label="Dominadas" sub={`${dominadas.toLocaleString('es-ES')} tarjetas`} />
-              <CirculoDato valor={dudosas.toLocaleString('es-ES')} porcentaje={pct(dudosas)} color={COLOR_DUDOSA} label="Dudosas" sub="Necesitan repaso" />
-              <CirculoDato valor={sinVer.toLocaleString('es-ES')} porcentaje={pct(sinVer)} color="var(--hx-94a3b8)" label="Sin ver" sub="Aún por estrenar" />
+              <CirculoDato valor={dudosas.toLocaleString('es-ES')} porcentaje={pct(dudosas)} color={COLOR_DUDOSA} label="Dudosas" sub="En camino" />
+              {/* ⭐ Faltaban: los círculos no sumaban el total */}
+              <CirculoDato valor={falladas.toLocaleString('es-ES')} porcentaje={pct(falladas)} color="var(--hx-dc2626)" label="Falladas" sub="Vuelven pronto" />
+              <CirculoDato valor={sinVer.toLocaleString('es-ES')} porcentaje={pct(sinVer)} color="var(--hx-94a3b8)" label="Sin ver" sub="Por estrenar" />
             </div>
           </section>
         )}
@@ -442,7 +445,7 @@ function FichaTema({ tema, resumen, nuevasHoy, restantesHoy, onCerrar, onIr, url
                     <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
                     <span>
                       {nuevasHoy > 0 ? `Hoy ya llevas ${nuevasHoy} nuevas. ` : ''}
-                      Cada tarjeta nueva vuelve mañana para repasarla, así que mañana tendrás unas {totalHoy} de repaso.
+                      Casi todas las nuevas vuelven mañana, así que tendrás unas {totalHoy} de repaso.
                       No hace falta hacer muchas: con 10–15 al día se avanza mejor y no se amontona.
                     </span>
                   </div>

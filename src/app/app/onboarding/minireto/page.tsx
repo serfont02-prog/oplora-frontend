@@ -1,6 +1,6 @@
 'use client';
 
-// ⭐ Onboarding · paso 4: mini reto según el nivel declarado en el paso 3.
+// ⭐ Onboarding · paso 3: mini reto según el nivel declarado en el paso 2.
 // Antes leía el nivel por puntos (siempre 1 al empezar), así que todo el mundo veía la misma pregunta.
 
 import { useEffect, useState } from 'react';
@@ -77,7 +77,7 @@ export default function MiniRetoPage() {
   };
 
   return (
-    <PantallaOnboarding paso={4} atras="/app/onboarding/experiencia" titulo="Un pequeño reto" subtitulo="Antes de empezar, a ver qué tal se te da.">
+    <PantallaOnboarding paso={3} atras="/app/onboarding/experiencia" titulo="Un pequeño reto" subtitulo="Antes de empezar, a ver qué tal se te da.">
       <div style={{ fontSize: 15, fontWeight: 600, color: TEXT_PRIMARY, lineHeight: 1.45, background: 'var(--hx-f8fafc)', borderRadius: 14, padding: '12px 14px', marginBottom: 12 }}>
         {pregunta}
       </div>

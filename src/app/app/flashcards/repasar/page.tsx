@@ -13,6 +13,8 @@ type EstadoRepaso = 'pregunta' | 'respuesta' | 'fin';
 
 import { TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, COLOR_FC } from '@/styles/tokens';
 import ErrorCarga from '@/components/ui/ErrorCarga';
+import AvisarError from '@/components/avisos/AvisarError';
+import CargaEsqueleto from '@/components/marca/CargaEsqueleto';
 
 const BG_APP = 'var(--c-bg-flashcards)';
 
@@ -31,6 +33,8 @@ export default function RepasarPage() {
   const [respuestaVF, setRespuestaVF] = useState<boolean | null>(null);
   const [tiempoInicio, setTiempoInicio] = useState(Date.now());
   const [resultados, setResultados] = useState<{ id: string; calificacion: number }[]>([]);
+  // ⭐ Plazos al día de las tarjetas ya valoradas en esta sesión («Repasar de nuevo»)
+  const [plazosNuevos, setPlazosNuevos] = useState<Record<string, Record<number, number>>>({});
   const [errorRegistro, setErrorRegistro] = useState('');
   const [gamificacionInfo, setGamificacionInfo] = useState<GamificacionInfo | null>(null);
   // ⭐ Tras fallar una tarjeta con artículo, se queda en pantalla con el artículo destacado
@@ -117,6 +121,7 @@ export default function RepasarPage() {
     setErrorRegistro('');
     try {
       const res = await registrar.mutateAsync({ flashcardId: fc.id, calificacion, tiempoMs });
+      if (res?.plazos) setPlazosNuevos((prev) => ({ ...prev, [fc.id]: res.plazos }));
       // ⭐ Se suman los puntos de toda la tanda (5 por cada flashcard que pasa a dominada) y se
       // enseñan al terminar. Antes el servidor no devolvía los puntos y el cuadro no salía nunca.
       if (res?.gamificacion) {
@@ -168,7 +173,7 @@ export default function RepasarPage() {
   };
 
 
-  if (cargando || isLoading) return null;
+  if (cargando || isLoading) return <CargaEsqueleto variante="ficha" fondo={BG_APP} texto="Cargando flashcards" />;
 
   if (isError && flashcards.length === 0) return <ErrorCarga pantalla onReintentar={() => refetch()} />;
 
@@ -240,8 +245,8 @@ export default function RepasarPage() {
             </div>
             <div style={{ fontSize: 13, color: TEXT_MUTED, marginBottom: 20 }}>
               {modo === 'nuevas'
-                ? `${resultados.length} ${resultados.length === 1 ? 'flashcard nueva' : 'flashcards nuevas'}. Volverán mañana para su primer repaso.`
-                : `${resultados.length} flashcards repasadas`}
+                ? `${resultados.length} ${resultados.length === 1 ? 'flashcard nueva' : 'flashcards nuevas'}. Cada una volverá el día que le toca.`
+                : `${resultados.length} ${resultados.length === 1 ? 'flashcard repasada' : 'flashcards repasadas'}`}
             </div>
 
             {gamificacionInfo && (
@@ -268,7 +273,7 @@ export default function RepasarPage() {
 
               <div style={{ marginTop: 12, padding: '10px 12px', background: 'var(--hx-faf5fb)', borderRadius: 12, fontSize: 12, color: TEXT_SECONDARY }}>
                 <Lightbulb size={14} color={COLOR_FC} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-                Las tarjetas difíciles o falladas aparecerán antes en tu próximo repaso
+                Las difíciles y las falladas vuelven mañana. Una tarjeta queda dominada cuando la aciertas varias veces seguidas en días distintos.
               </div>
             </div>
 
@@ -335,7 +340,8 @@ export default function RepasarPage() {
               <Chip color={COLOR_FC} fondo="var(--hx-f3e8ff)">{TIPO_LABEL[fc.tipo] ?? fc.tipo}</Chip>
               {fc.nivel && <Chip color={NIVEL_COLOR[fc.nivel] ?? TEXT_SECONDARY}>{NIVEL_LABEL[fc.nivel] ?? fc.nivel}</Chip>}
               {temaTarjeta && <Chip color={TEXT_SECONDARY}>Tema {temaTarjeta}</Chip>}
-              {cita && <Chip color="var(--hx-185fa5)" fondo="var(--hx-e6f1fb)">{cita}</Chip>}
+              {/* ⭐ En «¿Qué artículo es?» la cita es la respuesta: sale al contestar */}
+              {cita && (fc.tipo !== 'articulo' || estado === 'respuesta') && <Chip color="var(--hx-185fa5)" fondo="var(--hx-e6f1fb)">{cita}</Chip>}
             </div>
 
             <div style={{
@@ -470,23 +476,25 @@ export default function RepasarPage() {
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
                   {[
-                    { cal: 0, label: 'Nada', sub: 'Mañana', color: 'var(--hx-dc2626)', bg: 'var(--hx-fef2f2)', border: 'var(--hx-fca5a5)' },
-                    { cal: 2, label: 'Difícil', sub: 'Mañana', color: 'var(--hx-d97706)', bg: 'var(--hx-fffbeb)', border: 'var(--hx-fde68a)' },
-                    { cal: 3, label: 'Bien', sub: 'Varios días', color: 'var(--hx-2563eb)', bg: 'var(--hx-eff6ff)', border: 'var(--hx-bfdbfe)' },
-                    { cal: 5, label: 'Fácil', sub: 'Semanas', color: 'var(--hx-15803d)', bg: 'var(--hx-f0fdf4)', border: 'var(--hx-86efac)' },
-                  ].map(({ cal, label, sub, color, bg, border }) => (
+                    { cal: 0, label: 'Nada', color: 'var(--hx-dc2626)', bg: 'var(--hx-fef2f2)', border: 'var(--hx-fca5a5)' },
+                    { cal: 2, label: 'Difícil', color: 'var(--hx-d97706)', bg: 'var(--hx-fffbeb)', border: 'var(--hx-fde68a)' },
+                    { cal: 3, label: 'Bien', color: 'var(--hx-2563eb)', bg: 'var(--hx-eff6ff)', border: 'var(--hx-bfdbfe)' },
+                    { cal: 5, label: 'Fácil', color: 'var(--hx-15803d)', bg: 'var(--hx-f0fdf4)', border: 'var(--hx-86efac)' },
+                  ].map(({ cal, label, color, bg, border }) => (
                     <button key={cal} onClick={() => handleResultado(cal)} disabled={registrar.isPending}
                       style={{
                         padding: '12px 4px', borderRadius: 14, background: bg, border: `1.5px solid ${border}`,
                         cursor: registrar.isPending ? 'not-allowed' : 'pointer', textAlign: 'center', opacity: registrar.isPending ? 0.6 : 1,
                       }}>
                       <div style={{ fontSize: 12, fontWeight: 700, color }}>{label}</div>
-                      <div style={{ fontSize: 10, color: TEXT_MUTED, marginTop: 3 }}>{sub}</div>
+                      <div style={{ fontSize: 10, color: TEXT_MUTED, marginTop: 3 }}>{textoPlazo((plazosNuevos[fc.id] ?? fc.plazos)?.[cal])}</div>
                     </button>
                   ))}
                 </div>
               </div>
             )}
+
+            {estado === 'respuesta' && <div style={{ marginTop: 8 }}><AvisarError tipo="flashcard" id={fc.id} /></div>}
           </div>
           );
         })()}
@@ -507,6 +515,16 @@ export default function RepasarPage() {
 // ─── Piezas de la pantalla ─────────────────────────────────────────────────────────────
 
 const esVF = (tipo: string) => tipo === 'vf' || tipo === 'trampa';
+
+/** «Mañana», «3 días», «2 semanas»… El plazo lo calcula el servidor. */
+function textoPlazo(dias?: number): string {
+  if (!dias) return '';
+  if (dias === 1) return 'Mañana';
+  if (dias < 14) return `${dias} días`;
+  if (dias < 60) return `${Math.round(dias / 7)} semanas`;
+  if (dias < 360) return `${Math.round(dias / 30)} meses`;
+  return '1 año';
+}
 
 const TIPO_LABEL: Record<string, string> = {
   vf: 'Verdadero / Falso',

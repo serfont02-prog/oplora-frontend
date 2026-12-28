@@ -3,7 +3,8 @@
 import { useState  } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { X, ChevronLeft, ChevronRight, Lock, AlertTriangle, Check, ClipboardCheck, BookOpen, FolderOpen, Scale, Info } from 'lucide-react';
+import { pedirSuscripcion, temaBloqueado, useAcceso } from '@/lib/acceso';
+import { X, Search, ChevronLeft, ChevronRight, Lock, AlertTriangle, Check, ClipboardCheck, BookOpen, FolderOpen, Scale, Info } from 'lucide-react';
 
 const BG_MODAL_TEST = 'var(--c-bg-modal-test)';
 const BORDER = 'var(--hx-e9eaec)';
@@ -25,6 +26,10 @@ export default function ModalHacerTest({
   temaPreseleccionado,
 }: any) {
 
+  // ⭐ Sin suscripción solo entra el Tema 1: se ven los candados desde el principio (antes se elegía
+  // un tema bloqueado y fallaba al empezar, y el test general prometía «todo el temario»).
+  const { acceso, completo } = useAcceso();
+  const [busqueda, setBusqueda] = useState('');
   const [esBloque, setEsBloque] = useState(false);
   const [bloqueSeleccionado, setBloqueSeleccionado] = useState<string | null>(null);
   const [paso, setPaso] = useState<Paso>(temaPreseleccionado ? 'ajustes' : 'tipo');
@@ -115,6 +120,13 @@ const numeroInvalido = excedeMaxPorTest || excedeRestante;
     staleTime: 15000,
   });
 
+  const normal = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const buscado = normal(busqueda.trim());
+  const temasVisibles = temas.filter((t: any) =>
+    !buscado || (/^\d+$/.test(buscado) ? String(t.numero).startsWith(buscado) : normal(`tema ${t.numero} ${t.titulo}`).includes(buscado)));
+  const temasMarcables: string[] = temasVisibles.filter((t: any) => !temaBloqueado(acceso, t.numero)).map((t: any) => t.id);
+  const todosMarcados = temasMarcables.length > 0 && temasMarcables.every((id) => temasSeleccionados.includes(id));
+
   const temasSinPreguntas = temasSeleccionados.filter(
     (id) => desgloseTemas?.porTema && desgloseTemas.porTema[id] === 0,
   );
@@ -203,7 +215,7 @@ const titulo = paso === 'tipo' ? 'Elige el tipo de test'
   : paso === 'seleccion' ? (esBloque ? 'Elige el bloque' : tipoTest === 'tema' ? 'Elige los temas' : 'Elige la ley')
   : temaPreseleccionado ? `Test — Tema ${temaPreseleccionado.numero}`
   : esBloque && bloqueSeleccionado ? `Test — ${bloqueSeleccionado}`
-  : tipoTest === 'tema' ? `Test — ${formatearListaTemas(numerosTemasSeleccionados)}`
+  : tipoTest === 'tema' ? (numerosTemasSeleccionados.length > 4 ? `Test — ${numerosTemasSeleccionados.length} temas` : `Test — ${formatearListaTemas(numerosTemasSeleccionados)}`)
   : 'Ajustes del test';
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'var(--c-overlay)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: '1rem' }}>
@@ -235,14 +247,20 @@ const titulo = paso === 'tipo' ? 'Elige el tipo de test'
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {[
                 // ⭐ Cada tipo con su color (antes todos verdes sobre el fondo verde del modal)
-                { tipo: 'general' as TipoTest, label: 'Test general', desc: 'Preguntas de todo el temario', Icon: ClipboardCheck, color: 'var(--hx-1f7cff)', fondo: 'var(--hx-eaf0ff)' },
+                { tipo: 'general' as TipoTest, label: 'Test general', desc: completo ? 'Preguntas de todo el temario' : 'Preguntas del Tema 1', Icon: ClipboardCheck, color: 'var(--hx-1f7cff)', fondo: 'var(--hx-eaf0ff)' },
                 { tipo: 'tema' as TipoTest, label: 'Test por temas', desc: 'Elige uno o varios temas', Icon: BookOpen, color: 'var(--hx-b7791f)', fondo: 'var(--hx-fef6e4)' },
                 { tipo: 'bloque' as any, label: 'Test por bloque', desc: 'Elige un bloque completo del temario', esBloque: true, Icon: FolderOpen, color: 'var(--hx-4f46e5)', fondo: 'var(--hx-e0e7ff)' },
                 { tipo: 'ley' as TipoTest, label: 'Test por ley', desc: 'Elige una ley concreta', Icon: Scale, color: 'var(--hx-7c3aed)', fondo: 'var(--hx-f3f0fc)' },
-              ].filter(op => !(op as any).esBloque || bloquesDisponibles.length > 0).map(({ tipo, label, desc, Icon, color, fondo }) => (
+              ].filter(op => !(op as any).esBloque || bloquesDisponibles.length > 0).map(({ tipo, label, desc, Icon, color, fondo }) => {
+                const conCandado = !completo && ((tipo as string) === 'bloque' || tipo === 'ley');
+                return (
                 <button
                   key={tipo}
                   onClick={() => {
+                    if (conCandado) {
+                      pedirSuscripcion();
+                      return;
+                    }
                     if (tipo === 'bloque') {
                       setEsBloque(true);
                       setPaso('seleccion');
@@ -263,9 +281,12 @@ const titulo = paso === 'tipo' ? 'Elige el tipo de test'
                     <span style={{ fontSize: '14px', fontWeight: 600, color: TEXT_PRIMARY }}>{label}</span>
                     <span style={{ fontSize: '12px', color: TEXT_MUTED }}>{desc}</span>
                   </span>
-                  <ChevronRight size={16} color="var(--hx-c4c9d2)" />
+                  {conCandado
+                    ? <Lock size={15} color={TEXT_MUTED} aria-label="Incluido en OPLORA" />
+                    : <ChevronRight size={16} color="var(--hx-c4c9d2)" />}
                 </button>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -273,14 +294,49 @@ const titulo = paso === 'tipo' ? 'Elige el tipo de test'
 
         {paso === 'seleccion' && tipoTest === 'tema' && !esBloque && (
           <>
+            {temas.length > 8 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px', marginBottom: 8, background: 'var(--c-superficie)', borderRadius: 12 }}>
+                <Search size={15} color={TEXT_MUTED} style={{ flexShrink: 0 }} />
+                <input
+                  value={busqueda}
+                  onChange={(e) => setBusqueda(e.target.value)}
+                  placeholder="Busca por número o título"
+                  aria-label="Buscar tema"
+                  style={{ flex: 1, minWidth: 0, padding: '11px 0', border: 'none', outline: 'none', background: 'transparent', color: TEXT_PRIMARY, fontSize: 16 }}
+                />
+                {busqueda && (
+                  <button onClick={() => setBusqueda('')} aria-label="Borrar búsqueda" style={{ background: 'none', border: 'none', padding: 6, cursor: 'pointer', display: 'flex' }}>
+                    <X size={14} color={TEXT_SECONDARY} />
+                  </button>
+                )}
+              </div>
+            )}
+            {temasMarcables.length > 1 && (
+              <button
+                onClick={() => setTemasSeleccionados((prev) => todosMarcados
+                  ? prev.filter((id) => !temasMarcables.includes(id))
+                  : [...new Set([...prev, ...temasMarcables])])}
+                style={{ background: 'none', border: 'none', padding: '6px 4px 10px', fontSize: 13, fontWeight: 700, color: TEXT_PRIMARY, cursor: 'pointer' }}
+              >
+                {todosMarcados ? 'Quitar' : 'Marcar'} {buscado ? `los ${temasMarcables.length} encontrados` : 'todos'}
+              </button>
+            )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '1.25rem', maxHeight: '340px', overflowY: 'auto' }}>
-              {temas.map((t: any) => {
+              {temas.length > 0 && temasVisibles.length === 0 && (
+                <div style={{ fontSize: 13, color: TEXT_SECONDARY, textAlign: 'center', padding: '16px 0' }}>Ningún tema coincide con tu búsqueda.</div>
+              )}
+              {temasVisibles.map((t: any) => {
                 const seleccionado = temasSeleccionados.includes(t.id);
+                const bloqueado = temaBloqueado(acceso, t.numero);
                 const sinPreguntas = seleccionado && temasSinPreguntas.includes(t.id);
                 return (
                   <button
                     key={t.id}
                     onClick={() => {
+                      if (bloqueado) {
+                        pedirSuscripcion('tema_bloqueado');
+                        return;
+                      }
                       setTemasSeleccionados(prev =>
                         seleccionado ? prev.filter(id => id !== t.id) : [...prev, t.id]
                       );
@@ -301,9 +357,10 @@ const titulo = paso === 'tipo' ? 'Elige el tipo de test'
                     }}>
                       {seleccionado && <Check size={12} color="var(--c-primario-texto)" strokeWidth={3} />}
                     </div>
-                    <span style={{ fontSize: '13px', color: TEXT_PRIMARY, fontWeight: 500, flex: 1 }}>
+                    <span style={{ fontSize: '13px', color: bloqueado ? TEXT_MUTED : TEXT_PRIMARY, fontWeight: 500, flex: 1 }}>
                       T{t.numero} — {t.titulo}
                     </span>
+                    {bloqueado && <Lock size={14} color={TEXT_MUTED} style={{ flexShrink: 0 }} aria-label="Incluido en OPLORA" />}
                     {sinPreguntas && (
                       <span style={{
                         fontSize: '10px', fontWeight: 700, color: 'var(--hx-c2410c)',
@@ -328,7 +385,7 @@ const titulo = paso === 'tipo' ? 'Elige el tipo de test'
               disabled={temasSeleccionados.length === 0 || comprobandoDesglose || ningunTemaConPreguntas}
               style={{ width: '100%', padding: '13px', background: temasSeleccionados.length > 0 && !comprobandoDesglose && !ningunTemaConPreguntas ? 'var(--hxbg-0f172a)' : 'var(--hx-e5e7eb)', color: temasSeleccionados.length > 0 && !comprobandoDesglose && !ningunTemaConPreguntas ? 'var(--c-primario-texto)' : 'var(--hx-9ca3af)', border: 'none', borderRadius: '12px', fontSize: '14px', fontWeight: 600, cursor: temasSeleccionados.length > 0 && !comprobandoDesglose && !ningunTemaConPreguntas ? 'pointer' : 'not-allowed' }}
             >
-              {comprobandoDesglose ? 'Comprobando…' : `Continuar (${temasSeleccionados.length} seleccionados)`}
+              {comprobandoDesglose ? 'Comprobando…' : temasSeleccionados.length === 0 ? 'Elige al menos un tema' : `Continuar (${temasSeleccionados.length} ${temasSeleccionados.length === 1 ? 'seleccionado' : 'seleccionados'})`}
             </button>
           </>
         )}
@@ -458,11 +515,6 @@ const titulo = paso === 'tipo' ? 'Elige el tipo de test'
   />
 )}
 
-{tipoTest === 'tema' && temasSeleccionados.length > 1 && (
-  <div style={{ marginBottom: '12px', padding: '10px 12px', background: 'var(--c-superficie)', borderRadius: '10px', fontSize: '11px', color: TEXT_MUTED }}>
-    Al combinar varios temas, se aplica el límite de test general ({maxPorTest} preguntas)
-  </div>
-)}
 <div style={{ marginBottom: '1.25rem' }}>
   <div style={{ fontSize: '12px', fontWeight: 500, color: TEXT_SECONDARY, marginBottom: '8px' }}>
     Número de preguntas
@@ -623,7 +675,7 @@ const titulo = paso === 'tipo' ? 'Elige el tipo de test'
                 cursor: (numeroInvalido || numPreguntas < 1 || sinPreguntasDisponibles || ningunTemaConPreguntas) ? 'not-allowed' : 'pointer',
             }}
             >
-            Empezar test ({pideMasDeLasQueHay ? disponibles : numPreguntas} preguntas)
+            Empezar test ({pideMasDeLasQueHay ? disponibles : numPreguntas} {(pideMasDeLasQueHay ? disponibles : numPreguntas) === 1 ? 'pregunta' : 'preguntas'})
             </button>
           </>
         )}

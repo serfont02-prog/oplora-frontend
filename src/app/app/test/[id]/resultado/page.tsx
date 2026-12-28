@@ -15,6 +15,7 @@ import { Share2, ChevronDown, ChevronRight, X, CheckCircle2, XCircle, MinusCircl
 import { FooterNavegacion } from '@/components/ui/FooterNavegacion';
 import { PuntosGanadosCard } from '@/components/gamificacion/PuntosGanadosCard';
 import { BG_DASHBOARD as BG_APP, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, COLOR_FC, COLOR_FC_BG } from '@/styles/tokens';
+import AvisarError from '@/components/avisos/AvisarError';
 import ErrorCarga from '@/components/ui/ErrorCarga';
 import CargaEsqueleto from '@/components/marca/CargaEsqueleto';
 
@@ -43,6 +44,7 @@ export default function ResultadoTestPage() {
   const { usuario } = useAuth();
   const oposicionId = params.id as string;
   const modo = searchParams.get('modo');
+  const ajustes = searchParams.get('ajustes'); // los del test que se acaba de hacer
 
   const [abierta, setAbierta] = useState<number | null>(null);
   const [filtro, setFiltro] = useState<'todas' | 'falladas' | 'blanco'>('todas');
@@ -314,6 +316,7 @@ export default function ResultadoTestPage() {
                             <span>{d.explicacion}</span>
                           </div>
                         )}
+                        <AvisarError tipo="pregunta" id={d.preguntaId} />
                       </div>
                     )}
                   </div>
@@ -326,18 +329,27 @@ export default function ResultadoTestPage() {
         {/* Acciones */}
         {modo === 'primer_reto' ? (
           <button
-            onClick={() => router.push('/app/entrenamiento?step=flashcards')}
+            onClick={() => router.push('/app/dashboard')}
             style={{ width: '100%', padding: 14, background: 'var(--hxbg-0f172a)', color: 'var(--c-primario-texto)', border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}
           >
-            Continuar con las flashcards
+            Volver a Inicio
           </button>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {/* ⭐ Otro test sin volver a elegirlo todo */}
+            {ajustes && (
+              <button
+                onClick={() => router.push(`/app/test/${oposicionId}?${ajustes}`)}
+                style={{ width: '100%', padding: 14, background: 'var(--hxbg-0f172a)', color: 'var(--c-primario-texto)', border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}
+              >
+                Otro test con los mismos ajustes
+              </button>
+            )}
             <button
               onClick={() => router.push('/app/entrenamiento?abrir=test')}
-              style={{ width: '100%', padding: 14, background: 'var(--hxbg-0f172a)', color: 'var(--c-primario-texto)', border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}
+              style={{ width: '100%', padding: 14, background: ajustes ? 'var(--c-superficie)' : 'var(--hxbg-0f172a)', color: ajustes ? TEXT_PRIMARY : 'var(--c-primario-texto)', boxShadow: ajustes ? SOMBRA : 'none', border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}
             >
-              Hacer otro test
+              {ajustes ? 'Elegir otro test' : 'Hacer otro test'}
             </button>
             {/* ⭐ Salir sin tener que subir hasta la X */}
             <div style={{ display: 'flex', gap: 8 }}>
