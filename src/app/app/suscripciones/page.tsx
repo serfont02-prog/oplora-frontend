@@ -29,7 +29,8 @@ const UNICOS: { id: IdPlan; titulo: string; precio: string; detalle: string; eti
 const INCLUIDO = [
   'Todo el temario de tu oposición, tema a tema',
   'Tests sin límite, simulacros y exámenes oficiales',
-  'Flashcards con repaso inteligente',
+  'Repaso inteligente de las preguntas que fallas',
+  'Flashcards con repaso espaciado',
   'Psicotécnicos',
   'Duelos con otros opositores y la Liga OPLORA',
   'Si cambias de oposición, conservas tu progreso',

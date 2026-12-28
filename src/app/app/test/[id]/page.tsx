@@ -7,6 +7,7 @@ import { BookOpen, ClipboardList, Database, Home, Sparkles, Target, Lock } from 
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { elegirConvocatoria } from '@/lib/convocatoria';
+import { nPreguntas, cuandoToca } from '@/lib/repaso';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import CargandoTest from '@/components/test/CargandoTest';
@@ -70,6 +71,8 @@ export default function TestPage({ params }: TestPageProps) {
 
     const [inicio] = useState(() => Date.now());
   const [guardando, setGuardando] = useState(false);
+  // ⭐ Si hoy no toca repasar nada, cuándo toca lo próximo
+  const [proximoRepaso, setProximoRepaso] = useState<{ dia: string; preguntas: number } | null>(null);
 
   const { data: preguntas = [], isLoading, error: errorGenerar } = useQuery<Pregunta[]>({
   queryKey: ['test', oposicionId, modo, numPreguntas, nivel, temasParam, temaIdParam, versionLeyId],
@@ -79,6 +82,7 @@ export default function TestPage({ params }: TestPageProps) {
         oposicionId,
         numPreguntas,
       });
+      setProximoRepaso(res.data?.proxima ? { dia: res.data.proxima, preguntas: res.data.preguntasProxima ?? 1 } : null);
       return res.data?.preguntas ?? [];
     }
     const res = await api.post('/test/generar', {
@@ -215,6 +219,7 @@ export default function TestPage({ params }: TestPageProps) {
       queryClient.invalidateQueries({ queryKey: ['limites', usuario?.id] });
       // ⭐ Sin esto la pantalla de resultado podía mostrar primero el test anterior.
       queryClient.invalidateQueries({ queryKey: ['ultimo-resultado'] });
+      queryClient.invalidateQueries({ queryKey: ['repaso-estado'] });
 
       router.replace(`/app/test/${oposicionId}/resultado?modo=${modo}`); // ⭐ siempre resultado, sin condicional
     } catch (error) {
@@ -264,7 +269,7 @@ export default function TestPage({ params }: TestPageProps) {
   };
 
   // ⭐ returns condicionales AL FINAL, después de todas las funciones
-  if (isLoading || !usuario) return <CargandoTest total={numPreguntas} texto={modo === 'repaso' ? 'Buscando lo que más fallas…' : 'Preparando test…'} />;
+  if (isLoading || !usuario) return <CargandoTest total={numPreguntas} texto={modo === 'repaso' ? 'Buscando lo que toca repasar…' : 'Preparando test…'} />;
 
   // ⭐ Antes, si el servidor rechazaba el test (límite del plan, etc.) se mostraba
   // "Aún no hay preguntas", como si faltara el banco.
@@ -325,8 +330,10 @@ export default function TestPage({ params }: TestPageProps) {
           <EmptyState
             icon={<Target size={28} />}
             eyebrow="Repaso inteligente"
-            title="Todavía no hay nada que repasar"
-            description="El repaso inteligente se prepara con las preguntas que fallas en tus tests. Haz algún test más y vuelve aquí."
+            title={proximoRepaso ? 'Hoy vas al día' : 'Todavía no hay nada que repasar'}
+            description={proximoRepaso
+              ? `Lo próximo toca ${cuandoToca(proximoRepaso.dia)}: ${nPreguntas(proximoRepaso.preguntas)}. Cada pregunta que fallas vuelve al día siguiente y, si la aciertas, a los 3, 7 y 21 días.`
+              : 'Las preguntas que falles o dejes en blanco volverán aquí al día siguiente, hasta que te las sepas.'}
             actions={
               <Button variant="primary" size="lg" iconBefore={<Home size={18} />} style={{ width: '100%' }} onClick={() => router.push('/app/entrenamiento')}>
                 Volver a Practicar

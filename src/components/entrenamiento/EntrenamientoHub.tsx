@@ -7,6 +7,7 @@
 //   Simulacro → Timer · Repaso → Target · Racha → Flame
 
 import { pedirSuscripcion } from '@/lib/acceso';
+import { useEstadoRepaso, nPreguntas, cuandoToca } from '@/lib/repaso';
 import BannerAcceso from '@/components/ui/BannerAcceso';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -58,7 +59,6 @@ export default function EntrenamientoHub({ usuario, oposicion, convocatoria, lim
         <TarjetaTest limites={limites} router={router} onEmpezar={() => setModalTest(true)} />
 
         <MasFormasDePracticar
-          usuario={usuario}
           oposicion={oposicion}
           convocatoria={convocatoria}
           limites={limites}
@@ -184,8 +184,7 @@ function TarjetaTest({ limites, router, onEmpezar }: any) {
   );
 }
 
-function MasFormasDePracticar({ usuario, oposicion, convocatoria, limites, router }: any) {
-  const nivel = usuario.oposicionActiva?.nivel ?? 1;
+function MasFormasDePracticar({ oposicion, convocatoria, limites, router }: any) {
   const limiteDiario = limites?.limites?.preguntasTestDia;
   const preguntasHoy = limites?.consumo?.preguntasTestHoy ?? 0;
   const limiteAgotado = limiteDiario !== null && limiteDiario !== undefined && preguntasHoy >= limiteDiario;
@@ -211,6 +210,10 @@ function MasFormasDePracticar({ usuario, oposicion, convocatoria, limites, route
     enabled: !!oposicion?.id,
   });
 
+  // ⭐ Preguntas falladas o en blanco que toca repasar hoy
+  const { data: repaso } = useEstadoRepaso(oposicion?.id, !!limites?.acceso?.completo);
+  const nRepaso = completo ? repaso?.pendientesHoy ?? 0 : 0;
+
   if (!oposicion?.id) return null;
 
   type Fila = {
@@ -226,17 +229,20 @@ function MasFormasDePracticar({ usuario, oposicion, convocatoria, limites, route
       onClick: () => router.push(nFC > 0 ? `/app/flashcards/repasar?oposicionId=${oposicion.id}&n=${Math.min(nFC, 50)}` : '/app/flashcards'),
     },
     (() => {
-      const porNivel = nivel < 2;
-      const bloqueado = porNivel || limiteAgotado || !completo;
+      const bloqueado = limiteAgotado || !completo;
       return {
         clave: 'repaso', titulo: 'Repaso inteligente', Icon: Target, color: COLOR_TEST, bg: COLOR_TEST_BG,
-        descripcion: porNivel ? 'Se desbloquea al llegar al nivel 2' : !completo ? 'Incluido en OPLORA' : limiteAgotado ? 'Límite de preguntas de hoy alcanzado' : 'Refuerza las preguntas que más fallas',
+        descripcion: !completo ? 'Incluido en OPLORA'
+          : limiteAgotado ? 'Límite de preguntas de hoy alcanzado'
+          : nRepaso > 0 ? `${nPreguntas(nRepaso)} para repasar hoy`
+          : repaso?.proxima ? `Al día · la próxima, ${cuandoToca(repaso.proxima)}`
+          : 'Aquí vuelven las preguntas que falles',
+        badge: nRepaso,
         bloqueado,
         onClick: () => {
-          if (porNivel) return;
           if (!completo) { pedirSuscripcion(); return; }
           if (limiteAgotado) { router.push('/app/suscripciones'); return; }
-          router.push(`/app/test/${oposicion.id}?modo=repaso&n=10`);
+          router.push(`/app/test/${oposicion.id}?modo=repaso&n=20`);
         },
       };
     })(),

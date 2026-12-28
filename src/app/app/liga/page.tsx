@@ -15,7 +15,7 @@ import { useMiLiga } from '@/components/liga/TarjetaLiga';
 import {
   COLOR_LIGA, BG_LIGA,
   CopaBadge, AvatarMini, nombreVisible, estadoJornada, cuentaAtras,
-  nombreMes, formatoPuntos, formatoTiempo, mensajeError,
+  nombreMes, formatoPuntos, formatoNota, formatoTiempo, mensajeError,
 } from '@/components/liga/ligaUtils';
 
 const TEXT_PRIMARY = 'var(--hx-111827)';
@@ -45,7 +45,7 @@ export default function LigaPage() {
           </button>
           <div>
             <div style={{ fontSize: 12, color: TEXT_MUTED, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              Liga Oplora{data?.convocatoria?.anyo ? ` · Convocatoria ${data.convocatoria.anyo}` : ''}
+              Liga Oplora{data?.liga && data.temporada ? ` · Temporada ${data.temporada}` : ''}
             </div>
             <div style={{ fontSize: 19, fontWeight: 700, color: TEXT_PRIMARY }}>Compite cada fin de semana</div>
           </div>
@@ -61,7 +61,9 @@ export default function LigaPage() {
             <TarjetaDivision data={data} />
             <TarjetaJornada data={data} />
 
-            <TarjetaPosicion division={data.division} porcentaje={data.liga.porcentajeAscenso} />
+            {data.descanso
+              ? data.descanso.anterior && <TarjetaTemporadaTerminada anterior={data.descanso.anterior} />
+              : <TarjetaPosicion division={data.division} porcentaje={data.liga.porcentajeAscenso} />}
             <ComoFunciona data={data} />
           </>
         )}
@@ -80,25 +82,26 @@ function Caja({ children, style }: { children: React.ReactNode; style?: React.CS
 
 function SinLiga({ motivo, oposicionId }: { motivo?: string; oposicionId?: string }) {
   const router = useRouter();
+  const sinOposicion = motivo === 'sin_oposicion' || motivo === 'sin_convocatoria';
   return (
     <Caja style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center', textAlign: 'center', padding: '24px 18px' }}>
       <div style={{ width: 52, height: 52, borderRadius: 16, background: BG_LIGA, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <Trophy size={26} color={COLOR_LIGA} />
       </div>
       <div style={{ fontSize: 15, fontWeight: 700, color: TEXT_PRIMARY }}>
-        {motivo === 'sin_convocatoria' ? 'Elige tu convocatoria' : 'Tu liga aún no ha empezado'}
+        {sinOposicion ? 'Elige tu oposición' : 'Tu liga aún no ha empezado'}
       </div>
       <div style={{ fontSize: 13, color: TEXT_MUTED, lineHeight: 1.5 }}>
-        {motivo === 'sin_convocatoria'
-          ? 'La Liga Oplora se juega por convocatoria. Elige la tuya para entrar en su liga.'
-          : 'Cuando se abra la liga de tu convocatoria entrarás automáticamente en Quinta división. Te avisaremos.'}
+        {sinOposicion
+          ? 'Cada oposición tiene su Liga Oplora. Elige la tuya para entrar.'
+          : 'Cuando se abra la liga de tu oposición entrarás automáticamente en Quinta división. Te avisaremos.'}
       </div>
-      {motivo === 'sin_convocatoria' && (
+      {sinOposicion && (
         <button
           onClick={() => router.push(oposicionId ? `/app/oposicion/${oposicionId}/convocatoria` : '/app/onboarding/oposicion')}
           style={{ marginTop: 4, border: 'none', borderRadius: 12, padding: '11px 18px', background: 'var(--hxbg-111827)', color: 'var(--c-primario-texto)', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
         >
-          Elegir convocatoria
+          Elegir oposición
         </button>
       )}
     </Caja>
@@ -141,11 +144,14 @@ function TarjetaJornada({ data }: { data: any }) {
     return () => clearInterval(t);
   }, []);
 
-  const j = data.jornada;
   const estado = estadoJornada(data);
-  const r = data.miResultado;
+  // En el descanso y la semana del examen no se enseña la jornada anterior
+  const sinJornada = !!data.descanso || (!!data.examen && data.jornada?.estado !== 'abierta');
+  const j = sinJornada ? null : data.jornada;
+  const r = sinJornada ? null : data.miResultado;
 
   let reloj: string | null = null;
+  if (data.descanso) reloj = `Faltan ${cuentaAtras(data.descanso.iniciaEn, ahora)}`;
   if (j?.estado === 'programada') reloj = `Abre en ${cuentaAtras(j.fechaApertura, ahora)}`;
   if (j?.estado === 'abierta') reloj = `Cierra en ${cuentaAtras(j.fechaCierre, ahora)}`;
 
@@ -198,6 +204,65 @@ function TarjetaJornada({ data }: { data: any }) {
           style={{ width: '100%', border: 'none', borderRadius: 12, padding: 12, background: estado.destacado ? COLOR_LIGA : 'var(--c-primario)', color: 'var(--c-primario-texto)', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}
         >
           {estado.accion.label}
+        </button>
+      )}
+    </Caja>
+  );
+}
+
+/** ⭐ Descanso entre temporadas: cómo te fue en la que ha terminado y quién la ganó. */
+function TarjetaTemporadaTerminada({ anterior }: { anterior: any }) {
+  const router = useRouter();
+  const yo = anterior.yo;
+  const campeones: any[] = anterior.campeones ?? [];
+  return (
+    <Caja style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div>
+        <div style={{ fontSize: 10, fontWeight: 700, color: TEXT_MUTED, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          Temporada {anterior.temporada} · terminada
+        </div>
+        <div style={{ fontSize: 16, fontWeight: 800, color: TEXT_PRIMARY, marginTop: 3 }}>
+          {yo ? `Quedaste ${yo.posicion}.º de ${anterior.participantes}` : 'No jugaste esta temporada'}
+        </div>
+        <div style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 2 }}>
+          {yo
+            ? `En la clasificación general${anterior.nombreDivision ? `, y terminaste en ${anterior.nombreDivision}` : ''}.`
+            : 'En la próxima empiezas desde la primera jornada, como todos.'}
+        </div>
+      </div>
+
+      {yo && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+          {[
+            ['Puntos', formatoPuntos(yo.puntos)],
+            ['Jornadas', yo.jornadas],
+            ['Mejor nota', formatoNota(yo.mejorNota)],
+          ].map(([label, valor]) => (
+            <div key={label as string} style={{ background: 'var(--hx-f8f9fa)', borderRadius: 10, padding: '8px 4px', textAlign: 'center' }}>
+              <div style={{ fontSize: 14, fontWeight: 800, color: TEXT_PRIMARY }}>{valor}</div>
+              <div style={{ fontSize: 10, color: TEXT_MUTED }}>{label}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {campeones.map((c, i) => (
+        <div key={c.usuario?.id ?? i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <AvatarMini usuario={c.usuario} size={28} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: TEXT_PRIMARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nombreVisible(c.usuario)}</div>
+            <div style={{ fontSize: 11, color: TEXT_MUTED }}>Campeón de la temporada</div>
+          </div>
+          <CopaBadge color="temporada" size={24} />
+        </div>
+      ))}
+
+      {anterior.participantes > 0 && (
+        <button
+          onClick={() => router.push('/app/liga/clasificacion?tab=general')}
+          style={{ width: '100%', border: `1px solid color-mix(in srgb, ${COLOR_LIGA} 33%, transparent)`, background: 'var(--c-superficie)', color: COLOR_LIGA, borderRadius: 12, padding: 11, fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+        >
+          <BarChart3 size={15} /> Ver cómo quedó todo
         </button>
       )}
     </Caja>
@@ -296,8 +361,10 @@ function ComoFunciona({ data }: { data: any }) {
           <li>El lunes te avisamos de los temas que entran. Toda tu división hace el mismo test, con un solo intento.</li>
           <li>Se corrige como el examen: los fallos restan. A igualdad de nota, gana quien tarde menos.</li>
           <li>Puntos por jornada según tu puesto (hasta 100) y 10 más solo por participar.</li>
-          <li>Al cerrar el mes asciende el {data.liga.porcentajeAscenso}% mejor de cada división. Nadie desciende.</li>
+          <li>Al cerrar el mes asciende el {data.liga.porcentajeAscenso}% mejor de cada división. Durante la temporada nadie desciende.</li>
           <li>El campeón de cada división gana una copa: oro en Primera, plata en Segunda, bronce en Tercera, azul en Cuarta y verde en Quinta.</li>
+          <li>La temporada termina con el examen: esa semana no hay jornada y el primero de la general gana la copa de temporada.</li>
+          <li>La siguiente empieza un día 1, con al menos dos semanas de descanso. Todos salen una división por debajo de la que tenían, y los puntos vuelven a cero.</li>
         </ul>
       )}
       <button

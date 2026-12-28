@@ -48,6 +48,10 @@ function fechaMadrid(valor: string | Date | null | undefined): string {
   });
 }
 
+function soloFecha(valor: string | Date): string {
+  return new Date(valor).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
 /** Próximo viernes (AAAA-MM-DD) en hora local. */
 function proximoViernes(): string {
   const d = new Date();
@@ -69,9 +73,10 @@ export default function LigaDetalleAdminPage() {
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['admin-liga', id],
-    queryFn: async () => (await api.get(`/liga/admin/${id}`)).data as { liga: any; divisiones: any[] },
+    queryFn: async () => (await api.get(`/liga/admin/${id}`)).data as { liga: any; divisiones: any[]; temporada: any },
   });
   const liga = data?.liga;
+  const temporada = data?.temporada;
   const convocatoriaId: string | undefined = liga?.convocatoria?.id;
 
   const { data: jornadas = [], refetch: refetchJornadas } = useQuery({
@@ -114,16 +119,25 @@ export default function LigaDetalleAdminPage() {
         horaApertura: liga.horaApertura,
         horaUltimaLlamada: liga.horaUltimaLlamada,
         horaCierre: liga.horaCierre,
+        iniciaEn: liga.iniciaEn ? new Date(liga.iniciaEn).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }) : '',
       });
     }
   }, [liga]);
   const guardarConfig = useMutation({
-    mutationFn: async () =>
-      (await api.patch(`/liga/admin/${id}`, {
-        ...config,
+    mutationFn: async () => {
+      const { iniciaEn, ...resto } = config;
+      return (await api.patch(`/liga/admin/${id}`, {
+        ...resto,
         porcentajeAscenso: Number(config.porcentajeAscenso),
         bonusParticipacion: Number(config.bonusParticipacion),
-      })).data,
+        // La fecha de inicio solo se puede cambiar antes de la primera jornada
+        ...(temporada?.haEmpezado ? {} : { iniciaEn }),
+      })).data;
+    },
+    onSuccess: refrescarTodo,
+  });
+  const terminar = useMutation({
+    mutationFn: async () => (await api.post(`/liga/admin/${id}/terminar`)).data,
     onSuccess: refrescarTodo,
   });
 
@@ -214,12 +228,12 @@ export default function LigaDetalleAdminPage() {
           <ArrowLeft size={13} /> Ligas
         </button>
         <div style={{ fontSize: 16, fontWeight: 600, color: '#111827' }}>
-          Liga Oplora · {liga.convocatoria?.oposicion?.nombre ?? 'Oposición'} {liga.convocatoria?.anyo}
+          Liga Oplora · {liga.oposicion?.nombre ?? 'Oposición'} · Temporada {liga.temporada}
         </div>
         <div style={{ fontSize: 12, color: '#6b7280', marginTop: 2 }}>
-          {temasOrdenados.length} temas activos · {bloques.length} bloques · {liga.convocatoria?.numOpcionesTest ? `${liga.convocatoria.numOpcionesTest} opciones por pregunta` : 'opciones por pregunta sin definir (se muestran las guardadas)'} ·
+          {liga.convocatoria ? `temario ${liga.convocatoria.anyo}` : 'sin convocatoria'} · {temasOrdenados.length} temas activos · {bloques.length} bloques · {liga.convocatoria?.numOpcionesTest ? `${liga.convocatoria.numOpcionesTest} opciones por pregunta` : 'opciones por pregunta sin definir (se muestran las guardadas)'} ·
           penalización {liga.convocatoria?.fraccionPenalizacion || 'sin penalización'} ·
-          examen {liga.convocatoria?.fechaExamen ? new Date(liga.convocatoria.fechaExamen).toLocaleDateString('es-ES') : 'sin fecha'} ·
+          examen {temporada?.examen ? new Date(temporada.examen).toLocaleDateString('es-ES') : liga.estado === 'cerrada' ? 'hecho' : 'sin fecha'} ·
           último mes cerrado {liga.ultimoMesCerrado ?? 'ninguno'}
         </div>
       </div>
@@ -235,6 +249,43 @@ export default function LigaDetalleAdminPage() {
           </div>
         </div>
 
+        {/* Temporada */}
+        <div style={tarjeta}>
+          <div style={titulo}>Temporada {liga.temporada}</div>
+          <div style={{ fontSize: 13, color: '#374151', lineHeight: 1.6 }}>
+            {liga.estado === 'cerrada' ? (
+              <>Terminada{liga.cerradaEn ? ` el ${soloFecha(liga.cerradaEn)}` : ''}. Se conserva como historial; la temporada siguiente está en el listado de ligas.</>
+            ) : (
+              <>
+                {!temporada?.haEmpezado && liga.iniciaEn && <div>Empieza el {soloFecha(liga.iniciaEn)}. La primera jornada abre el primer viernes desde ese día y se anuncia el lunes de esa semana.</div>}
+                {temporada?.examen ? (
+                  <div>
+                    Termina con el examen del {soloFecha(temporada.examen)}: esa semana no hay jornada y la temporada se cierra sola el {soloFecha(temporada.cierraEn)}.
+                    Si el examen se aplaza, cambia la fecha en la convocatoria antes de ese día.
+                  </div>
+                ) : (
+                  <div style={{ color: '#b45309' }}>
+                    La oposición no tiene ninguna fecha de examen próxima: la temporada seguirá abierta hasta que la pongas en la convocatoria.
+                  </div>
+                )}
+                <div style={{ color: '#6b7280', fontSize: 12, marginTop: 4 }}>
+                  Al cerrarse se reparte la copa de temporada, se avisa a cada jugador de su resultado y se crea la siguiente: empieza el primer día 1 que deje dos semanas de descanso y todos bajan una división.
+                </div>
+              </>
+            )}
+          </div>
+          {liga.estado !== 'cerrada' && temporada?.haEmpezado && (
+            <button
+              onClick={() => { if (window.confirm('¿Terminar ya la temporada? Se reparten las copas, se avisa a todos y se crea la siguiente. No se puede deshacer.')) terminar.mutate(); }}
+              disabled={terminar.isPending}
+              style={{ ...botonClaro, marginTop: 12 }}
+            >
+              {terminar.isPending ? 'Terminando…' : 'Terminar la temporada'}
+            </button>
+          )}
+          {terminar.isError && <div style={{ fontSize: 12, color: '#dc2626', marginTop: 8 }}>{mensajeError(terminar.error)}</div>}
+        </div>
+
         {/* Estado y horarios */}
         {config && (
           <div style={tarjeta}>
@@ -246,9 +297,15 @@ export default function LigaDetalleAdminPage() {
                 <select value={config.estado} onChange={(e) => setConfig({ ...config, estado: e.target.value })} style={input} disabled={liga.estado === 'cerrada'}>
                   <option value="activa">Activa</option>
                   <option value="pausada">Pausada</option>
-                  {liga.estado === 'cerrada' && <option value="cerrada">Cerrada</option>}
+                  {liga.estado === 'cerrada' && <option value="cerrada">Terminada</option>}
                 </select>
               </label>
+              {liga.estado !== 'cerrada' && !temporada?.haEmpezado && (
+                <label style={etiqueta}>
+                  Empieza el
+                  <input type="date" value={config.iniciaEn} onChange={(e) => setConfig({ ...config, iniciaEn: e.target.value })} style={input} />
+                </label>
+              )}
               <label style={etiqueta}>
                 % de ascenso
                 <input type="number" min={1} max={100} value={config.porcentajeAscenso} onChange={(e) => setConfig({ ...config, porcentajeAscenso: e.target.value })} style={{ ...input, width: 90 }} />

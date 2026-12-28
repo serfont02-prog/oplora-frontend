@@ -53,6 +53,11 @@ export function fechaCompleta(fecha: string | Date): string {
   return `${dia}, ${hora}`;
 }
 
+/** "1 de abril" */
+export function diaMes(fecha: string | Date): string {
+  return new Intl.DateTimeFormat('es-ES', { timeZone: TZ, day: 'numeric', month: 'long' }).format(new Date(fecha));
+}
+
 /** "octubre 2026" a partir de "2026-10" */
 export function nombreMes(mes: string): string {
   const [a, m] = mes.split('-').map(Number);
@@ -162,6 +167,33 @@ export function estadoJornada(data: any): {
 } {
   const j = data?.jornada;
   const r = data?.miResultado;
+  // ⭐ Entre temporadas y semana del examen: no hay jornada
+  if (data?.descanso) {
+    return {
+      etiqueta: data.descanso.anterior ? 'Descanso' : 'Próximamente',
+      titulo: `La ${data.descanso.anterior ? `temporada ${data.temporada}` : 'liga'} empieza el ${diaMes(data.descanso.iniciaEn)}`,
+      detalle: `Saldrás en ${data.nombreDivision}. Los temas se anuncian el lunes de la primera jornada.`,
+      accion: null,
+      destacado: false,
+    };
+  }
+  if (data?.examen && j?.estado !== 'abierta') {
+    return data.examen.pasado
+      ? {
+          etiqueta: 'Fin de temporada',
+          titulo: 'Examen hecho. Ahora, a descansar',
+          detalle: `El ${diaMes(data.examen.cierraEn)} se cierra la temporada y te decimos en qué puesto has quedado.`,
+          accion: null,
+          destacado: false,
+        }
+      : {
+          etiqueta: 'Semana del examen',
+          titulo: '¡Mucha suerte en el examen!',
+          detalle: 'Este fin de semana no hay jornada. Repasa lo justo, descansa y confía en todo lo que has trabajado.',
+          accion: null,
+          destacado: false,
+        };
+  }
   if (!j) {
     return { etiqueta: 'Próximamente', titulo: 'Aún no hay jornadas', detalle: 'El lunes se anuncian los temas de la jornada del fin de semana.', accion: null, destacado: false };
   }

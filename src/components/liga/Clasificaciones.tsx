@@ -168,8 +168,8 @@ export function ClasificacionGeneral() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
       <div style={{ fontSize: 11, color: TEXT_MUTED, lineHeight: 1.45, padding: '0 2px 4px' }}>
-        Suma de toda la liga. Los puntos pesan más cuanto más alta es la división (×1,0 en Quinta hasta ×1,5 en Primera).
-        {data.cerrada ? ' Temporada terminada.' : ' El líder al llegar el examen gana la copa de temporada.'}
+        Suma de toda la temporada. Los puntos pesan más cuanto más alta es la división (×1,0 en Quinta hasta ×1,5 en Primera).
+        {data.cerrada ? ` Temporada ${data.temporada ?? ''} terminada.`.replace('  ', ' ') : ' El primero al llegar el examen gana la copa de temporada.'}
       </div>
       {data.filas.map((f: any, i: number) => (
         <FilaUsuario

@@ -24,6 +24,10 @@ export default function ClasificacionesLigaPage() {
   const oposicionId = (usuario as any)?.oposicionActiva?.id;
   const { data, isLoading, error } = useMiLiga(!!usuario);
   const [tab, setTab] = useState<Tab>('mensual');
+  // ⭐ En el descanso se ven las tablas de la temporada terminada
+  const anterior = data?.descanso?.anterior ?? null;
+  const temporada = anterior?.temporada ?? data?.temporada;
+  const pestana: Tab = data?.descanso && tab === 'jornada' ? 'general' : tab;
 
   useEffect(() => {
     try {
@@ -48,7 +52,7 @@ export default function ClasificacionesLigaPage() {
           </button>
           <div>
             <div style={{ fontSize: 12, color: TEXT_MUTED, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              Liga Oplora{data?.convocatoria?.anyo ? ` · Convocatoria ${data.convocatoria.anyo}` : ''}
+              Liga Oplora{temporada ? ` · Temporada ${temporada}${anterior ? ' (terminada)' : ''}` : ''}
             </div>
             <div style={{ fontSize: 19, fontWeight: 700, color: TEXT_PRIMARY }}>Clasificaciones</div>
           </div>
@@ -67,15 +71,15 @@ export default function ClasificacionesLigaPage() {
                 ['mensual', 'Mensual'],
                 ['general', 'General'],
                 ['jornada', 'Jornada'],
-              ] as [Tab, string][]).map(([k, label]) => (
+              ] as [Tab, string][]).filter(([k]) => k !== 'jornada' || !data.descanso).map(([k, label]) => (
                 <button
                   key={k}
                   onClick={() => setTab(k)}
                   style={{
                     flex: 1, border: 'none', borderRadius: 9, padding: '9px 0', cursor: 'pointer',
                     fontSize: 13, fontWeight: 700,
-                    background: tab === k ? COLOR_LIGA : 'transparent',
-                    color: tab === k ? 'white' : TEXT_MUTED,
+                    background: pestana === k ? COLOR_LIGA : 'transparent',
+                    color: pestana === k ? 'white' : TEXT_MUTED,
                   }}
                 >
                   {label}
@@ -83,9 +87,9 @@ export default function ClasificacionesLigaPage() {
               ))}
             </div>
 
-            {tab === 'mensual' && <ClasificacionMensual miDivision={data.division} />}
-            {tab === 'general' && <ClasificacionGeneral />}
-            {tab === 'jornada' && <ClasificacionJornada jornada={data.jornada} />}
+            {pestana === 'mensual' && <ClasificacionMensual miDivision={anterior?.ultimaDivisionJugada ?? anterior?.division ?? data.division} />}
+            {pestana === 'general' && <ClasificacionGeneral />}
+            {pestana === 'jornada' && <ClasificacionJornada jornada={data.jornada} />}
           </>
         )}
       </div>

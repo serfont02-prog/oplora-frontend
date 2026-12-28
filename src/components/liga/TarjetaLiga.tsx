@@ -23,7 +23,8 @@ export function useMiLiga(enabled = true) {
 
 /**
  * `soloSiRelevante` (Inicio): solo se muestra si hay jornada próxima o abierta, o si la última
- * cerró hace menos de 2 días (para ver el resultado). El resto de la semana no ocupa sitio.
+ * cerró hace menos de 2 días (para ver el resultado). También la semana del examen y la última
+ * semana antes de empezar una temporada. El resto del tiempo no ocupa sitio.
  */
 export default function TarjetaLiga({ soloSiRelevante = false }: { soloSiRelevante?: boolean }) {
   const router = useRouter();
@@ -33,7 +34,8 @@ export default function TarjetaLiga({ soloSiRelevante = false }: { soloSiRelevan
   if (soloSiRelevante) {
     const j = data.jornada;
     const recienCerrada = j?.estado === 'cerrada' && Date.now() - new Date(j.fechaCierre).getTime() < 2 * 86400000;
-    if (!j || !(j.estado === 'programada' || j.estado === 'abierta' || recienCerrada)) return null;
+    const empiezaPronto = !!data.descanso && new Date(data.descanso.iniciaEn).getTime() - Date.now() < 7 * 86400000;
+    if (data.descanso ? !empiezaPronto : !data.examen && (!j || !(j.estado === 'programada' || j.estado === 'abierta' || recienCerrada))) return null;
   }
   const estado = estadoJornada(data);
 
@@ -58,7 +60,7 @@ export default function TarjetaLiga({ soloSiRelevante = false }: { soloSiRelevan
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--c-texto)' }}>Liga Oplora</div>
-          <div style={{ fontSize: 11, color: 'var(--c-texto-2)' }}>{data.nombreDivision} división · Convocatoria {data.convocatoria?.anyo}</div>
+          <div style={{ fontSize: 11, color: 'var(--c-texto-2)' }}>{data.nombreDivision} división{data.temporada ? ` · Temporada ${data.temporada}` : ''}</div>
         </div>
         <CopaBadge color={data.copas?.color ?? null} veces={data.copas?.veces} />
         <ChevronRight size={16} color="var(--c-chevron)" />

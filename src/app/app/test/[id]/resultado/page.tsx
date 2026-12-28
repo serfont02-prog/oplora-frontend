@@ -7,6 +7,7 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams, useRouter, useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
+import { useEstadoRepaso, nPreguntas, cuandoToca } from '@/lib/repaso';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { elegirConvocatoria } from '@/lib/convocatoria';
@@ -68,6 +69,9 @@ export default function ResultadoTestPage() {
     enabled: !!usuario && !!oposicionId,
   });
 
+  // ⭐ Repaso inteligente: lo que toca hoy y cuándo vuelve lo que se acaba de fallar
+  const { data: repaso } = useEstadoRepaso(oposicionId, !!usuario && modo !== 'primer_reto');
+
   // Tras un Repaso inteligente, avisamos si además hay flashcards pendientes
   const { data: fcPendientes = [] } = useQuery({
     queryKey: ['fc-pendientes-tras-repaso', oposicionId],
@@ -117,8 +121,8 @@ export default function ResultadoTestPage() {
   const mensaje = pct >= 80 ? 'Excelente' : pct >= 60 ? 'Bien hecho' : pct >= 40 ? 'Sigue practicando' : 'Toca repasar';
   const titulo = modo === 'repaso' ? 'Repaso inteligente' : modo === 'primer_reto' ? 'Primer reto' : 'Resultado del test';
 
-  const nivel = usuario?.oposicionActiva?.nivel ?? 1;
-  const puedeRepasar = falladas > 0 && nivel >= 2 && modo !== 'primer_reto';
+  const repasoHoy = repaso?.pendientesHoy ?? 0;
+  const puedeRepasar = modo !== 'primer_reto' && !!repaso && repaso.enRepaso > 0;
 
   const media = Number.isFinite(resultado.mediaAcierto) ? resultado.mediaAcierto : null;
   const mejor = Number.isFinite(resultado.mejorResultado) ? resultado.mejorResultado : null;
@@ -193,17 +197,22 @@ export default function ResultadoTestPage() {
             <div style={{ background: 'var(--c-superficie)', borderRadius: 18, boxShadow: SOMBRA, overflow: 'hidden' }}>
               {puedeRepasar && (
                 <button
-                  onClick={() => router.push(`/app/test/${oposicionId}?modo=repaso&n=10`)}
-                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '13px 14px', background: 'none', border: 'none', borderBottom: modo === 'repaso' && fcPendientes.length > 0 ? '1px solid var(--hx-eef0f3)' : 'none', cursor: 'pointer', textAlign: 'left' }}
+                  onClick={() => { if (repasoHoy > 0) router.push(`/app/test/${oposicionId}?modo=repaso&n=20`); }}
+                  disabled={repasoHoy === 0}
+                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '13px 14px', background: 'none', border: 'none', borderBottom: modo === 'repaso' && fcPendientes.length > 0 ? '1px solid var(--hx-eef0f3)' : 'none', cursor: repasoHoy > 0 ? 'pointer' : 'default', textAlign: 'left' }}
                 >
                   <div style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--hx-f3fae9)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <Target size={20} color={COLOR_TEST} />
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14, fontWeight: 600, color: TEXT_PRIMARY }}>Repaso inteligente</div>
-                    <div style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 1 }}>Vuelve sobre las preguntas que más fallas</div>
+                    <div style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 1 }}>
+                      {repasoHoy > 0
+                        ? `${modo === 'repaso' ? 'Te quedan' : 'Hoy tocan'} ${nPreguntas(repasoHoy)}`
+                        : repaso?.proxima ? `Lo que falles vuelve solo. Lo próximo, ${cuandoToca(repaso.proxima)}: ${nPreguntas(repaso.preguntasProxima)}` : ''}
+                    </div>
                   </div>
-                  <ChevronRight size={16} color="var(--hx-c4c9d2)" />
+                  {repasoHoy > 0 && <ChevronRight size={16} color="var(--hx-c4c9d2)" />}
                 </button>
               )}
               {modo === 'repaso' && fcPendientes.length > 0 && (

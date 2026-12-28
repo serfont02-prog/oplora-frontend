@@ -461,7 +461,7 @@ function SeccionLiga() {
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 14, fontWeight: 600, color: TEXT_PRIMARY }}>{liga.nombreDivision} división</div>
-            <div style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 1 }}>Convocatoria {liga.convocatoria?.anyo} · Ver la liga</div>
+            <div style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 1 }}>{liga.temporada ? `Temporada ${liga.temporada} · ` : ''}Ver la liga</div>
           </div>
           <ChevronRight size={16} color="var(--hx-c4c9d2)" style={{ flexShrink: 0 }} />
         </button>
@@ -479,8 +479,8 @@ function SeccionLiga() {
                 {c.tipo === 'temporada' ? 'Campeón de la temporada' : `Campeón de ${c.nombreDivision}`}
               </div>
               <div style={{ fontSize: 11, color: TEXT_MUTED }}>
-                {c.tipo === 'temporada' ? 'Clasificación general' : nombreMes(c.mes)}
-                {c.convocatoria?.anyo ? ` · ${[c.convocatoria.oposicion, c.convocatoria.anyo].filter(Boolean).join(' ')}` : ''}
+                {c.tipo === 'temporada' ? `Clasificación general${c.temporada ? ` · Temporada ${c.temporada}` : ''}` : nombreMes(c.mes)}
+                {c.convocatoria?.oposicion ? ` · ${c.convocatoria.oposicion}` : ''}
               </div>
             </div>
           </div>
