@@ -15,9 +15,10 @@ import { useMiLiga } from '@/components/liga/TarjetaLiga';
 import { CopaEnAvatar, CopaBadge, COLOR_LIGA, BG_LIGA, nombreMes } from '@/components/liga/ligaUtils';
 import {
   ArrowLeft, ChevronRight, ChevronDown, Camera, Image as ImageIcon, Bell, Settings, CreditCard, GraduationCap, ShieldCheck,
-  LifeBuoy, LogOut, Flame, Check, Trophy, Lock, BookCopy, Trash2, FileText,
+  LifeBuoy, LogOut, Flame, Check, Trophy, Lock, BookCopy, Trash2, FileText, KeyRound,
 } from 'lucide-react';
 import { TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, BG_NEUTRAL } from '@/styles/tokens';
+import CambiarPassword from '@/components/perfil/CambiarPassword';
 import SelectorApariencia from '@/components/ui/SelectorApariencia';
 import { useTemarioPapel, visibleEn } from '@/components/temario/TemarioPapel';
 
@@ -98,6 +99,7 @@ export default function PerfilPage() {
   const [errorAvatar, setErrorAvatar] = useState('');
   const [verNiveles, setVerNiveles] = useState(false);
   const [modalBorrar, setModalBorrar] = useState(false);
+  const [modalPassword, setModalPassword] = useState(false);
   const inputGaleria = useRef<HTMLInputElement>(null);
   const inputCamara = useRef<HTMLInputElement>(null);
   const { data: temarioPapel } = useTemarioPapel(usuario?.oposicionActiva?.id);
@@ -125,7 +127,7 @@ export default function PerfilPage() {
     : acceso.motivo === 'pago' ? (acceso.renovacionAutomatica
       ? 'Suscripción mensual activa'
       : `Suscripción activa hasta el ${new Date(acceso.accesoHasta!).toLocaleDateString('es-ES')}`)
-    : acceso.motivo === 'prueba' ? `Prueba gratuita · quedan ${diasHasta(acceso.pruebaHasta)} días`
+    : acceso.motivo === 'prueba' ? `Prueba gratuita · ${diasHasta(acceso.pruebaHasta) <= 1 ? 'termina hoy' : `quedan ${diasHasta(acceso.pruebaHasta)} días`}`
     : acceso.motivo === 'gratis' ? 'Tema 1 gratis · Ver OPLORA'
     : 'Acceso completo';
 
@@ -231,7 +233,7 @@ export default function PerfilPage() {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <span style={{ fontSize: 11, color: TEXT_MUTED }}>
-                    {nivelSiguiente ? `${puntosParaSiguiente} puntos para ${nivelSiguiente.nombre}` : 'Nivel máximo alcanzado'}
+                    {nivelSiguiente ? `${puntosParaSiguiente} ${puntosParaSiguiente === 1 ? 'punto' : 'puntos'} para ${nivelSiguiente.nombre}` : 'Nivel máximo alcanzado'}
                   </span>
                   {racha > 0 && (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, fontWeight: 700, color: 'var(--hx-c2410c)', background: 'var(--hx-fff1e8)', borderRadius: 999, padding: '2px 8px', flexShrink: 0 }}>
@@ -292,6 +294,11 @@ export default function PerfilPage() {
             Icon={Settings} color={TEXT_SECONDARY} bg="var(--hx-f1f5f9)"
             titulo="Notificaciones y avisos" sub="Elige qué avisos quieres recibir"
             onClick={() => router.push('/app/preferencias')}
+          />
+          <Fila
+            Icon={KeyRound} color="var(--hx-7c3aed)" bg="var(--hx-f3f0fc)"
+            titulo="Cambiar contraseña" sub="Se cerrará la sesión en tus otros dispositivos"
+            onClick={() => setModalPassword(true)}
             ultima={usuario.rol !== 'admin'}
           />
           {usuario.rol === 'admin' && (
@@ -329,6 +336,7 @@ export default function PerfilPage() {
         )}
       </div>
 
+      {modalPassword && <CambiarPassword onCerrar={() => setModalPassword(false)} />}
       {modalBorrar && <ModalBorrarCuenta onCerrar={() => setModalBorrar(false)} onBorrada={logout} />}
 
       {/* Foto de perfil */}

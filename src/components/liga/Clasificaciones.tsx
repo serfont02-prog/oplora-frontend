@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Crown, ArrowUp } from 'lucide-react';
 import { api } from '@/lib/api';
+import { conMayuscula } from '@/lib/fechas';
 import {
   COLOR_LIGA, BG_LIGA, HEX_COPA, NOMBRE_DIVISION,
   AvatarMini, nombreVisible, fechaCompleta,
@@ -72,8 +73,8 @@ export function ClasificacionMensual({ miDivision }: { miDivision: number }) {
         >
           <ChevronLeft size={18} color={TEXT_PRIMARY} />
         </button>
-        <span style={{ fontSize: 13, fontWeight: 700, color: TEXT_PRIMARY, textTransform: 'capitalize' }}>
-          {mesMostrado ? nombreMes(mesMostrado) : '…'}{data?.cerrado ? ' · cerrada' : ''}
+        <span style={{ fontSize: 13, fontWeight: 700, color: TEXT_PRIMARY }}>
+          {mesMostrado ? conMayuscula(nombreMes(mesMostrado)) : '…'}{data?.cerrado ? ' · cerrada' : ''}
         </span>
         <button
           onClick={() => mesMostrado && setMes(sumarMes(mesMostrado, 1))}

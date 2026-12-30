@@ -53,6 +53,8 @@ const CONSERVAR: { key: string; label: string }[] = [
   { key: 'lectura', label: 'Progreso de lectura de apuntes' },
   { key: 'historialTests', label: 'Historial de tests' },
   { key: 'notas', label: 'Notas personales' },
+  { key: 'subrayados', label: 'Subrayados' },
+  { key: 'psicotecnicos', label: 'Resultados de psicotécnicos' },
 ];
 
 export default function AjustesOposicionPage() {
@@ -67,7 +69,7 @@ export default function AjustesOposicionPage() {
   const [modalResetear, setModalResetear] = useState(false);
   const [entiendo, setEntiendo] = useState(false);
   const [conservar, setConservar] = useState<Record<string, boolean>>({
-    puntosYNivel: false, racha: false, flashcards: false, lectura: false, historialTests: false, notas: false,
+    puntosYNivel: false, racha: false, flashcards: false, lectura: false, historialTests: false, notas: false, subrayados: false, psicotecnicos: false,
   });
 
   const { data: oposicion } = useQuery({

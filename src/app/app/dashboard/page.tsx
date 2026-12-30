@@ -7,6 +7,8 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useEffect, useMemo, useState } from 'react';
 import { elegirConvocatoria } from '@/lib/convocatoria';
+import { useAcceso, temaBloqueado, TEMA_GRATIS } from '@/lib/acceso';
+import { useEstadoRepaso, nPreguntas } from '@/lib/repaso';
 import PrimerosPasos, { AvisoVuelta, useDatosInicio } from '@/components/inicio/PrimerosPasos';
 // ⭐ Una sola familia de iconos (lucide). Se importan con los nombres que tenían los de
 // heroicons para no tocar cada uso.
@@ -14,7 +16,7 @@ import {
   Newspaper, FileText, Scale, Sparkles, X, Flame, CalendarCheck, ChevronRight, ChevronDown,
   Settings as Cog6ToothIcon, Archive as ArchiveBoxIcon, ClipboardList as ClipboardDocumentListIcon,
   Bell as BellIcon, Landmark as BuildingLibraryIcon, Building2 as BuildingOffice2Icon, Briefcase as BriefcaseIcon,
-  Swords as FireIcon, Layers as ArrowPathIcon,
+  Swords as FireIcon, Layers as ArrowPathIcon, Target,
   ClipboardCheck as ClipboardDocumentCheckIcon,
 } from 'lucide-react';
 import ModalHacerTest from '@/components/entrenamiento/ModalHacerTest';
@@ -318,9 +320,10 @@ function ContenidoInicio({ usuario, oposicionId }: { usuario: any; oposicionId?:
       <BannerAcceso />
       {oposicionId && inicio?.primerosPasos && <PrimerosPasos oposicionId={oposicionId} datos={inicio.primerosPasos} />}
       <WidgetRepasosHoy oposicionId={oposicionId} router={router} />
+      <WidgetPreguntasHoy oposicionId={oposicionId} router={router} />
       <WidgetNoticias oposicionId={oposicionId} convocatoriaId={usuario?.oposicionActiva?.convocatoriaActiva?.id} router={router} />
       <WidgetSeguirEstudiando oposicionId={oposicionId} router={router} />
-      <WidgetAccionesRapidas usuario={usuario} oposicionId={oposicionId} router={router} />
+      <WidgetAccionesRapidas usuario={usuario} oposicionId={oposicionId} router={router} sinFlashcards={inicio?.primerosPasos?.pasos?.some((p) => p.clave === 'flashcards' && !p.hecho)} />
       <TarjetaLiga soloSiRelevante />
       <SeccionOplo usuario={usuario} />
     </div>
@@ -529,11 +532,35 @@ function WidgetRepasosHoy({ oposicionId, router }: any) {
   );
 }
 
+/** ⭐ Repaso inteligente de hoy: antes solo se veía entrando en Practicar. */
+function WidgetPreguntasHoy({ oposicionId, router }: any) {
+  const { acceso } = useAcceso(!!oposicionId);
+  const { data } = useEstadoRepaso(oposicionId, !!acceso?.completo);
+  const n = data?.pendientesHoy ?? 0;
+  if (!acceso?.completo || n === 0) return null;
+  return (
+    <button
+      onClick={() => router.push(`/app/test/${oposicionId}?modo=repaso&n=20`)}
+      style={{ width: '100%', background: BG_WIDGET, borderRadius: 18, boxShadow: SOMBRA, border: 'none', display: 'flex', gap: 12, alignItems: 'center', padding: '12px 14px', cursor: 'pointer', textAlign: 'left' }}
+    >
+      <span style={{ width: 40, height: 40, borderRadius: 12, flexShrink: 0, background: 'var(--hx-f3fae9)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <Target size={20} color="var(--hx-4d7c0f)" />
+      </span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: TEXT_PRIMARY }}>{nPreguntas(n)} para repasar hoy</span>
+        <span style={{ display: 'block', fontSize: 12, color: TEXT_MUTED, marginTop: 1 }}>Las que fallaste o dejaste en blanco</span>
+      </span>
+      <span style={{ flexShrink: 0, background: 'var(--c-azul)', color: 'white', fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '7px 12px' }}>Repasar</span>
+    </button>
+  );
+}
+
 /* -------------------------------------------------------
    WIDGET SEGUIR ESTUDIANDO
 ------------------------------------------------------- */
 function WidgetSeguirEstudiando({ oposicionId, router }: any) {
-    const { data: ultimoTema, isLoading } = useQuery({
+  const { acceso } = useAcceso(!!oposicionId);
+    const { data: ultimoGuardado, isLoading } = useQuery({
     queryKey: ['ultimo-tema-estudiado', oposicionId],
     queryFn: async () => {
       const res = await api.get(`/sesiones-tema/ultimo/${oposicionId}`);
@@ -545,6 +572,10 @@ function WidgetSeguirEstudiando({ oposicionId, router }: any) {
     refetchOnWindowFocus: true,
   });
 
+  // ⭐ Sin suscripción, si el último tema está bloqueado se propone el gratuito
+  const bloqueado = temaBloqueado(acceso, ultimoGuardado?.numeroTema);
+  const ultimoTema: any = ultimoGuardado && bloqueado ? { numeroTema: TEMA_GRATIS, tituloTema: `Sigue con el Tema ${TEMA_GRATIS}, que tienes gratis` } : ultimoGuardado;
+
   const { data: progresoTema } = useQuery({
     queryKey: ['progreso-completo-tema', ultimoTema?.temaId, oposicionId],
     queryFn: async () => {
@@ -554,7 +585,7 @@ function WidgetSeguirEstudiando({ oposicionId, router }: any) {
     enabled: !!ultimoTema?.temaId,
   });
 
-  if (isLoading || !ultimoTema) return null;
+  if (isLoading || !ultimoTema || !acceso) return null;
 
   const porcentaje = progresoTema?.porcentajeTotal ?? 0;
 
@@ -586,7 +617,7 @@ function WidgetSeguirEstudiando({ oposicionId, router }: any) {
           </div>
         </div>
 
-        <div>
+        <div style={{ display: bloqueado ? 'none' : 'block' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
             <span style={{ fontSize: 11, color: TEXT_MUTED }}>Progreso del tema</span>
             <span style={{ fontSize: 13, fontWeight: 800, color: porcentaje > 0 ? COLOR_ESTUDIAR : TEXT_MUTED }}>
@@ -621,7 +652,7 @@ function WidgetSeguirEstudiando({ oposicionId, router }: any) {
 ------------------------------------------------------- */
 
 
-function WidgetAccionesRapidas({ usuario, oposicionId, router }: any) {
+function WidgetAccionesRapidas({ usuario, oposicionId, router, sinFlashcards }: any) {
   const [modalTest, setModalTest] = useState(false);
 
   const { data: convocatorias = [] } = useQuery({
@@ -662,7 +693,7 @@ function WidgetAccionesRapidas({ usuario, oposicionId, router }: any) {
   const acciones = [
     { label: 'Test', sub: 'Empezar ya', Icon: ClipboardDocumentCheckIcon, color: COLOR_PRACTICAR, badge: 0, onClick: () => setModalTest(true) },
     {
-      label: 'Flashcards', sub: nFC > 0 ? `${nFC >= 99 ? '+99' : nFC} por repasar` : 'Al día', Icon: ArrowPathIcon, color: 'var(--c-fc)', badge: nFC,
+      label: 'Flashcards', sub: nFC > 0 ? `${nFC >= 99 ? '+99' : nFC} por repasar` : sinFlashcards ? 'Por estrenar' : 'Al día', Icon: ArrowPathIcon, color: 'var(--c-fc)', badge: nFC,
       onClick: () => router.push(nFC > 0 ? `/app/flashcards/repasar?oposicionId=${oposicionId}&n=${Math.min(nFC, 50)}` : '/app/flashcards'),
     },
     {
@@ -766,7 +797,7 @@ function SeccionOplo({ usuario }: { usuario: any }) {
             </div>
 
             <div style={{ fontSize: '11px', color: TEXT_MUTED }}>
-              {nivelSiguiente ? `${puntosParaSiguiente} puntos para ${nivelSiguiente.nombre}` : 'Nivel máximo'}
+              {nivelSiguiente ? `${puntosParaSiguiente} ${puntosParaSiguiente === 1 ? 'punto' : 'puntos'} para ${nivelSiguiente.nombre}` : 'Nivel máximo'}
             </div>
           </div>
         </div>
@@ -806,7 +837,7 @@ function SeccionOplo({ usuario }: { usuario: any }) {
                 <div style={{ width: `${porcentajeProgreso}%`, height: '100%', background: 'var(--c-primario)', borderRadius: '999px' }} />
               </div>
               <div style={{ fontSize: '11px', color: TEXT_MUTED, marginTop: '6px' }}>
-                {nivelSiguiente ? `${puntosParaSiguiente} puntos para ${nivelSiguiente.nombre}` : 'Nivel máximo alcanzado'}
+                {nivelSiguiente ? `${puntosParaSiguiente} ${puntosParaSiguiente === 1 ? 'punto' : 'puntos'} para ${nivelSiguiente.nombre}` : 'Nivel máximo alcanzado'}
               </div>
             </div>
 

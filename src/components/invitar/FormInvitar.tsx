@@ -15,7 +15,7 @@ import { TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, COLOR_RETOS, COLOR_RETOS_BG }
 const SOMBRA = 'var(--c-sombra)';
 
 const TEXTO_TIPO: Record<string, (nombre?: string) => string> = {
-  app: () => 'Aún no usa OPLORA: le enviaremos una invitación para crear su cuenta.',
+  app: () => 'Le enviaremos una invitación por email.',
   oposicion: (n) => `${n ?? 'Esta persona'} ya usa OPLORA pero en otra oposición: le invitaremos a añadir la tuya.`,
   convocatoria: (n) => `${n ?? 'Esta persona'} prepara tu oposición en otra convocatoria: le avisaremos para que se pase a la tuya.`,
 };
@@ -65,7 +65,8 @@ export default function FormInvitar({
   };
 
   const compartirEnlace = async () => {
-    const url = `https://oplora.app/app/registro${usuario?.nick ? `?ref=${encodeURIComponent(usuario.nick)}` : ''}`;
+    // ⭐ El dominio de la propia web (ponía oplora.app, que no es el nuestro)
+    const url = `${window.location.origin}/app/registro${usuario?.nick ? `?ref=${encodeURIComponent(usuario.nick)}` : ''}`;
     const texto = `Estoy preparando ${oposicionNombre ?? 'mi oposición'} con OPLORA. ¡Únete y nos retamos!`;
     try {
       if (navigator.share) await navigator.share({ title: 'OPLORA', text: texto, url });

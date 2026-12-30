@@ -15,7 +15,7 @@ import { useMiLiga } from '@/components/liga/TarjetaLiga';
 import {
   COLOR_LIGA, BG_LIGA,
   CopaBadge, AvatarMini, nombreVisible, estadoJornada, cuentaAtras,
-  nombreMes, formatoPuntos, formatoNota, formatoTiempo, mensajeError,
+  nombreMes, formatoPuntos, formatoNota, formatoTiempo, mensajeError, diaHora,
 } from '@/components/liga/ligaUtils';
 
 const TEXT_PRIMARY = 'var(--hx-111827)';
@@ -272,6 +272,10 @@ function TarjetaTemporadaTerminada({ anterior }: { anterior: any }) {
 /** Tu puesto del mes, distancia al ascenso, podio de tu división y acceso a las clasificaciones. */
 function TarjetaPosicion({ division, porcentaje }: { division: number; porcentaje: number }) {
   const router = useRouter();
+  const { data: mia } = useMiLiga();
+  const j = mia?.jornada;
+  // ⭐ Ya la ha jugado y todavía no ha cerrado: los puntos llegan al cerrar
+  const entregada = j?.estado === 'abierta' && !!mia?.miResultado?.enviado;
   const { data, isLoading } = useQuery({
     queryKey: ['liga-mensual', null, division],
     queryFn: async () => (await api.get('/liga/clasificacion/mensual', { params: { division } })).data,
@@ -287,7 +291,9 @@ function TarjetaPosicion({ division, porcentaje }: { division: number; porcentaj
   const podio = filas.slice(0, 3);
 
   let titular = 'Aún sin puntos este mes';
-  let detalle = 'Juega la jornada del fin de semana para entrar en la clasificación.';
+  let detalle = entregada
+    ? `Ya has jugado la jornada: tus puntos llegan el ${diaHora(j.fechaCierre)}.`
+    : 'Juega la jornada del fin de semana para entrar en la clasificación.';
   if (yo) {
     titular = `${yo.posicion}.º de ${filas.length} · ${formatoPuntos(yo.puntos)} puntos`;
     detalle = division === 1
@@ -295,7 +301,7 @@ function TarjetaPosicion({ division, porcentaje }: { division: number; porcentaj
       : enZona
         ? `Estás en zona de ascenso (sube el ${porcentaje}% mejor).`
         : faltan != null
-          ? `Te faltan ${formatoPuntos(faltan)} puntos para la zona de ascenso.`
+          ? `Te ${Number(faltan) === 1 ? 'falta 1 punto' : `faltan ${formatoPuntos(faltan)} puntos`} para la zona de ascenso.`
           : `Sube el ${porcentaje}% mejor de la división al cerrar el mes.`;
   }
 

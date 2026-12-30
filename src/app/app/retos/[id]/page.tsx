@@ -15,6 +15,8 @@ import {
   ArrowLeft, Swords, Clock, ListChecks, BookOpen, RotateCcw, Ban, Loader2, Hourglass, Crown, Handshake,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { quedaPlazo } from '@/lib/fechas';
+import { borrarEnCurso, claveDuelo, guardarEnCurso, HORAS_DUELO, leerEnCurso } from '@/lib/enCurso';
 import { useAuth } from '@/lib/auth';
 import { elegirConvocatoria } from '@/lib/convocatoria';
 import { DueloReto } from '@/app/app/retos/page';
@@ -26,16 +28,6 @@ import { TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, COLOR_RETOS, COLOR_RETOS_BG }
 const BG_APP = 'var(--c-bg-retos)';
 const SOMBRA = 'var(--c-sombra)';
 
-
-function tiempoRestante(fechaFin?: string | null): string {
-  if (!fechaFin) return '';
-  const restante = new Date(fechaFin).getTime() - Date.now();
-  if (restante <= 0) return 'Caducado';
-  const horas = Math.floor(restante / 3_600_000);
-  if (horas < 1) return `Quedan ${Math.max(1, Math.floor(restante / 60_000))} min`;
-  if (horas < 24) return `Quedan ${horas} h`;
-  return `Quedan ${Math.floor(horas / 24)} d`;
-}
 
 
 function Cabecera({ titulo, sub, derecha, onVolver }: { titulo: string; sub?: string; derecha?: React.ReactNode; onVolver: () => void }) {
@@ -98,12 +90,28 @@ export default function RetoDetallePage() {
     await refetch();
   };
 
+  // ⭐ Lo contestado se guarda en este dispositivo: al volver a entrar se sigue por la pregunta que
+  // tocaba (antes empezaba de cero, con el reloj ya corriendo)
+  const clave = claveDuelo(usuario?.id, id);
+  const [aMedias, setAMedias] = useState(false);
+  useEffect(() => { setAMedias(!!leerEnCurso(clave)); }, [clave]);
+  const inicioRef = useRef(0);
+  const retomar = () => {
+    const g = leerEnCurso<any>(clave);
+    respuestasRef.current = g?.respuestas ?? [];
+    inicioRef.current = g?.inicio ?? Date.now();
+    setPreguntaActual(g?.indice ?? 0);
+    setSeleccionada(null);
+    setTiempoInicio(inicioRef.current);
+    avisarInicio();
+  };
+  const guardar = (indice: number) =>
+    guardarEnCurso(clave, { respuestas: Array.from(respuestasRef.current, (r) => r ?? null), indice, inicio: inicioRef.current }, inicioRef.current, HORAS_DUELO);
+
   useEffect(() => {
-    if (directo && estado === 'jugando' && tiempoInicio === 0) {
-      setTiempoInicio(Date.now());
-      avisarInicio();
-    }
-  }, [directo, estado, tiempoInicio]);
+    if (usuario && directo && estado === 'jugando' && tiempoInicio === 0) retomar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usuario, directo, estado, tiempoInicio]);
 
   useEffect(() => {
     if (!cargando && !usuario) router.push('/app/login');
@@ -155,6 +163,7 @@ export default function RetoDetallePage() {
       return res.data;
     },
     onSuccess: (data) => {
+      borrarEnCurso(clave);
       if (typeof data?.tiempoSegundos === 'number') setTiempoFinal(data.tiempoSegundos);
       setResultadoFinal(data);
       queryClient.invalidateQueries({ queryKey: ['mis-retos'] });
@@ -200,20 +209,18 @@ export default function RetoDetallePage() {
       if (yaEnviado.current) return;
       yaEnviado.current = true;
       const todas = preguntas.map((_, i) => respuestasRef.current[i] ?? null);
-      completar.mutate(todas, { onError: () => { yaEnviado.current = false; } });
+      // Si falla se vuelve a pedir el duelo: si en realidad ya estaba guardado, sale el resultado
+      completar.mutate(todas, { onError: () => { yaEnviado.current = false; refetch(); } });
       return;
     }
+    guardar(preguntaActual + 1);
     setPreguntaActual((p) => p + 1);
     setSeleccionada(null);
   };
 
   const empezar = () => {
-    respuestasRef.current = [];
-    setPreguntaActual(0);
-    setSeleccionada(null);
     setEstado('jugando');
-    setTiempoInicio(Date.now());
-    avisarInicio();
+    retomar();
   };
 
   if (cargando || !usuario) return null;
@@ -252,7 +259,7 @@ export default function RetoDetallePage() {
     const filas = [
       { icono: BookOpen, label: 'Contenido', valor: ambito },
       { icono: ListChecks, label: 'Preguntas', valor: String(preguntas.length) },
-      ...(!caducado && reto.fechaFin && !miParticipacion?.completado ? [{ icono: Clock, label: 'Plazo', valor: tiempoRestante(reto.fechaFin) }] : []),
+      ...(!caducado && reto.fechaFin && !miParticipacion?.completado ? [{ icono: Clock, label: 'Plazo', valor: quedaPlazo(reto.fechaFin) }] : []),
     ];
     return (
       <Contenedor>
@@ -265,10 +272,10 @@ export default function RetoDetallePage() {
           <div style={{ fontSize: 18, fontWeight: 700, color: TEXT_PRIMARY, lineHeight: 1.3 }}>
             {meRetaron ? `${reto.creador.nick ?? reto.creador.nombre} te ha retado` : `Has retado a ${nombreRival}`}
           </div>
-          <div style={{ fontSize: 13, color: TEXT_SECONDARY, marginTop: 4 }}>Gana quien acierte más. Si empatáis, el más rápido.</div>
+          <div style={{ fontSize: 13, color: TEXT_SECONDARY, marginTop: 4 }}>Gana la mejor nota: los fallos restan. Si empatáis, el más rápido.</div>
 
           {meRetaron && reto.mensaje && (
-            <div style={{ background: 'var(--hx-f8fafc)', borderRadius: 14, padding: '10px 14px', fontSize: 13, color: TEXT_PRIMARY, lineHeight: 1.5, marginTop: 14, textAlign: 'left' }}>
+            <div style={{ background: 'var(--hx-f8fafc)', borderRadius: 14, padding: '10px 14px', fontSize: 13, color: TEXT_PRIMARY, lineHeight: 1.5, marginTop: 14, textAlign: 'left', overflowWrap: 'anywhere' }}>
               “{reto.mensaje}”
             </div>
           )}
@@ -297,7 +304,7 @@ export default function RetoDetallePage() {
                 onClick={empezar}
                 style={{ width: '100%', padding: 14, background: 'var(--hxbg-0f172a)', color: 'var(--c-primario-texto)', border: 'none', borderRadius: 14, fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
               >
-                <Swords size={16} /> Empezar duelo
+                <Swords size={16} /> {aMedias ? 'Seguir el duelo' : 'Empezar duelo'}
               </button>
             )}
           </div>
@@ -334,7 +341,7 @@ export default function RetoDetallePage() {
           convocatoria={convocatoria}
           titulo={`Duelo contra ${nombreRival}`}
           color={COLOR_RETOS}
-          avisoSalir="Si sales ahora, podrás volver a entrar mientras no se acabe el plazo, pero el tiempo sigue contando desde que empezaste."
+          avisoSalir="Se guarda lo que llevas y puedes seguir mientras no se acabe el plazo, pero el tiempo sigue contando desde que empezaste."
           onSalir={volver}
           enviando={completar.isPending}
         />
@@ -353,7 +360,6 @@ export default function RetoDetallePage() {
   const segundos = tiempoFinal ?? miParticipacion?.tiempoSegundos ?? null;
   const miNota: number | null = resultadoFinal?.puntuacion ?? miParticipacion?.puntuacion ?? null;
   const notaRival: number | null = rivalParticipacion?.puntuacion ?? (rivalParticipacion?.completado && rivalParticipacion?.porcentaje != null ? rivalParticipacion.porcentaje / 10 : null);
-  const fmt = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
 
   const estadoDuelo = ambosCompletados
     ? (empate
@@ -400,11 +406,7 @@ export default function RetoDetallePage() {
           <DueloReto reto={reto} usuarioActual={usuario} />
           {ambosCompletados && miNota != null && notaRival != null && (
             <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--hx-eef0f3)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: TEXT_SECONDARY }}>
-                <span>Tu nota <strong style={{ color: TEXT_PRIMARY }}>{fmt(miNota)}</strong></span>
-                <span>{nombreRival} <strong style={{ color: TEXT_PRIMARY }}>{fmt(notaRival)}</strong></span>
-              </div>
-              <div style={{ fontSize: 11, color: TEXT_MUTED, textAlign: 'center', marginTop: 6 }}>Gana la mejor nota con penalización; si empatáis, el más rápido.</div>
+              <div style={{ fontSize: 11, color: TEXT_MUTED, textAlign: 'center' }}>Gana la mejor nota con penalización; si empatáis, el más rápido.</div>
             </div>
           )}
         </>

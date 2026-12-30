@@ -11,6 +11,9 @@ import { X, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ContenidoOpcion, ImagenEnunciado, opcionesConFigura } from '@/components/psicotecnicos/ContenidoPsico';
 import { useAuth } from '@/lib/auth';
+import { useGuardiaAtras } from '@/lib/enCurso';
+import { useAcceso } from '@/lib/acceso';
+import { useMiLiga } from '@/components/liga/TarjetaLiga';
 import { COLOR_LIGA, BG_LIGA, formatoNota, formatoTiempo, diaHora, mensajeError } from '@/components/liga/ligaUtils';
 
 const TEXT_PRIMARY = 'var(--hx-111827)';
@@ -36,11 +39,19 @@ export default function JugarJornadaPage() {
   const qc = useQueryClient();
   const { usuario } = useAuth();
 
+  // ⭐ Solo hay un intento y el reloj no se para: se avisa antes de empezar (antes, tocar «Jugar
+  // jornada» en Inicio la empezaba sin más). Si ya está empezada, se entra directamente.
+  const { data: mia, isLoading: cargandoMia } = useMiLiga(!!usuario);
+  const { completo } = useAcceso(!!usuario);
+  const [empezada, setEmpezada] = useState(false);
+  const esLaActual = mia?.jornada?.id === id;
+  const listo = empezada || (!!mia && (!esLaActual || !!mia.miResultado?.iniciado || !!mia.miResultado?.enviado || mia.jornada.estado !== 'abierta'));
+
   // POST /empezar crea la partida o la retoma; no debe repetirse por foco o reconexión.
   const { data, isLoading, error } = useQuery({
     queryKey: ['liga-jugar', id],
     queryFn: async () => (await api.post(`/liga/jornadas/${id}/empezar`)).data,
-    enabled: !!usuario && !!id,
+    enabled: !!usuario && !!id && listo,
     staleTime: Infinity,
     gcTime: 0,
     refetchOnWindowFocus: false,
@@ -69,6 +80,7 @@ export default function JugarJornadaPage() {
   const finRef = useRef<number | null>(null);
   const enviadoRef = useRef(false);
   const respuestasRef = useRef<(number | null)[]>([]);
+  const cambiosRef = useRef<Record<string, number | null>>({}); // contestado aquí y aún sin guardar
   const guardadoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const preguntas: any[] = useMemo(() => (data && !data.terminado ? data.preguntas ?? [] : []), [data]);
@@ -102,7 +114,7 @@ export default function JugarJornadaPage() {
       setErrorEnvio(null);
       if (guardadoTimer.current) clearTimeout(guardadoTimer.current);
       try {
-        const res = await api.post(`/liga/jornadas/${id}/enviar`, { respuestas: respuestasRef.current });
+        const res = await api.post(`/liga/jornadas/${id}/enviar`, { respuestas: respuestasRef.current, cambios: cambiosRef.current });
         setResultado({ ...res.data, tiempoAgotado: res.data.tiempoAgotado || porTiempo });
         setConfirmar(false);
         qc.invalidateQueries({ queryKey: ['liga-mia'] });
@@ -138,13 +150,25 @@ export default function JugarJornadaPage() {
   }, [data, resultado, entregar]);
 
   const guardarYa = useCallback(() => {
-    if (enviadoRef.current) return;
-    api.post(`/liga/jornadas/${id}/progreso`, { respuestas: respuestasRef.current }).catch(() => { /* se reintenta en el siguiente cambio */ });
+    if (enviadoRef.current || !respuestasRef.current.length) return;
+    // ⭐ Solo se manda lo que ha cambiado AQUÍ y se recoge lo contestado en otro móvil (antes se
+    // mandaba la lista entera y el que tenía la antigua borraba lo del otro)
+    const enviados = { ...cambiosRef.current };
+    api.post(`/liga/jornadas/${id}/progreso`, { cambios: enviados, respuestas: respuestasRef.current })
+      .then((r) => {
+        for (const [i, v] of Object.entries(enviados)) if (cambiosRef.current[i] === v) delete cambiosRef.current[i];
+        const guardadas = r.data?.respuestas;
+        if (!Array.isArray(guardadas) || enviadoRef.current) return;
+        const juntas = guardadas.map((v: number | null, i: number) => (String(i) in cambiosRef.current ? cambiosRef.current[i] : v));
+        respuestasRef.current = juntas;
+        setRespuestas(juntas);
+      })
+      .catch(() => { /* se reintenta en el siguiente cambio */ });
   }, [id]);
 
-  // Guardar al salir de la app
+  // Guardar al salir de la app y ponerse al día al volver
   useEffect(() => {
-    const alOcultar = () => { if (document.visibilityState === 'hidden') guardarYa(); };
+    const alOcultar = () => { if (document.visibilityState === 'visible' || Object.keys(cambiosRef.current).length) guardarYa(); };
     document.addEventListener('visibilitychange', alOcultar);
     return () => document.removeEventListener('visibilitychange', alOcultar);
   }, [guardarYa]);
@@ -154,10 +178,13 @@ export default function JugarJornadaPage() {
     const nuevas = [...respuestasRef.current];
     nuevas[actual] = nuevas[actual] === opcion ? null : opcion; // volver a pulsar = dejar en blanco
     respuestasRef.current = nuevas;
+    cambiosRef.current[actual] = nuevas[actual];
     setRespuestas(nuevas);
     if (guardadoTimer.current) clearTimeout(guardadoTimer.current);
     guardadoTimer.current = setTimeout(guardarYa, 1200);
   };
+
+  const salirDeVerdad = useGuardiaAtras(preguntas.length > 0 && !resultado, () => setSalir(true));
 
   /* ---------------- pantallas ---------------- */
 
@@ -165,7 +192,37 @@ export default function JugarJornadaPage() {
 
   if (resultado) return <PantallaResultado resultado={resultado} fechaCierre={data?.jornada?.fechaCierre} onVolver={() => router.push('/app/liga')} />;
 
-  if (isLoading) {
+  if (!listo && !cargandoMia) {
+    const j = esLaActual ? mia.jornada : null;
+    return (
+      <Centro>
+        <div style={{ background: 'var(--c-superficie)', borderRadius: 20, padding: '22px 18px', boxShadow: 'var(--c-sombra)' }}>
+          <div style={{ width: 52, height: 52, borderRadius: 16, background: BG_LIGA, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>
+            <Clock size={25} color={COLOR_LIGA} />
+          </div>
+          <div style={{ fontSize: 17, fontWeight: 700, color: TEXT_PRIMARY }}>{completo ? '¿Empezamos la jornada?' : 'Jornada de la Liga'}</div>
+          {j && (
+            <div style={{ fontSize: 13, color: TEXT_MUTED, marginTop: 6, lineHeight: 1.5 }}>
+              {[j.descripcion, `${j.numPreguntas} preguntas`, `${Math.round((j.tiempoLimiteSeg ?? 0) / 60)} minutos`].filter(Boolean).join(' · ')}
+            </div>
+          )}
+          <div style={{ fontSize: 13, color: TEXT_PRIMARY, margin: '14px 0 18px', lineHeight: 1.5, background: 'var(--c-superficie-2)', borderRadius: 12, padding: '10px 12px' }}>
+            {completo
+              ? 'Solo tienes un intento. Al empezar corre el reloj y no se para, aunque salgas de la app. Los fallos restan.'
+              : 'La Liga está incluida en OPLORA. Con tu cuenta gratuita puedes ver las clasificaciones, pero no jugar.'}
+          </div>
+          {completo
+            ? <BotonPrincipal onClick={() => setEmpezada(true)}>Empezar ahora</BotonPrincipal>
+            : <BotonPrincipal onClick={() => router.push('/app/suscripciones')}>Ver OPLORA</BotonPrincipal>}
+          <button onClick={() => router.push('/app/liga')} style={{ marginTop: 6, width: '100%', padding: 12, background: 'none', border: 'none', color: TEXT_MUTED, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            Ahora no
+          </button>
+        </div>
+      </Centro>
+    );
+  }
+
+  if (isLoading || !listo) {
     return <Centro><div style={{ fontSize: 14, color: TEXT_MUTED }}>Preparando la jornada…</div></Centro>;
   }
 
@@ -368,7 +425,7 @@ export default function JugarJornadaPage() {
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
             <button
-              onClick={() => { guardarYa(); router.push('/app/liga'); }}
+              onClick={() => { guardarYa(); salirDeVerdad(() => router.push('/app/liga')); }}
               style={{ flex: 1, border: '1px solid var(--hx-e5e7eb)', background: 'var(--c-superficie)', borderRadius: 12, padding: 12, fontSize: 14, fontWeight: 700, color: TEXT_PRIMARY, cursor: 'pointer' }}
             >
               Salir

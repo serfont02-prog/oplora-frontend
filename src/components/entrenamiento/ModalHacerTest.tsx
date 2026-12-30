@@ -60,7 +60,8 @@ export default function ModalHacerTest({
   
 const excedeMaxPorTest = numPreguntas > maxPorTest;
 const excedeRestante = restantesDia !== null && numPreguntas > restantesDia;
-const numeroInvalido = excedeMaxPorTest || excedeRestante;
+const numeroNoValido = inputManual !== '' && !(parseInt(inputManual, 10) > 0); // 0 o negativo
+const numeroInvalido = excedeMaxPorTest || excedeRestante || numeroNoValido;
 
   const { data: temas = [] } = useQuery({
     queryKey: ['temas-modal-test', convocatoria?.id],
@@ -374,7 +375,7 @@ const titulo = paso === 'tipo' ? 'Elige el tipo de test'
                 );
               })}
             </div>
-            <AvisoTemasSinPreguntas
+            <AvisoTemasSinPreguntas deBloque={esBloque}
               temas={temas}
               temasSeleccionados={temasSeleccionados}
               temasSinPreguntas={temasSinPreguntas}
@@ -424,7 +425,7 @@ const titulo = paso === 'tipo' ? 'Elige el tipo de test'
               </div>
               {bloqueSeleccionado && (
                 <>
-                  <AvisoTemasSinPreguntas
+                  <AvisoTemasSinPreguntas deBloque={esBloque}
                     temas={temas}
                     temasSeleccionados={temasSeleccionados}
                     temasSinPreguntas={temasSinPreguntas}
@@ -507,7 +508,7 @@ const titulo = paso === 'tipo' ? 'Elige el tipo de test'
   <AvisoSinPreguntas comprobando={comprobandoDisponibilidad} sinPreguntas={sinPreguntasDisponibles} mensaje="OPLORA todavía no tiene preguntas cargadas para el test general. Prueba por tema o por ley mientras se completa el banco." />
 )}
 {tipoTest === 'tema' && (
-  <AvisoTemasSinPreguntas
+  <AvisoTemasSinPreguntas deBloque={esBloque}
     temas={temas}
     temasSeleccionados={temasSeleccionados}
     temasSinPreguntas={temasSinPreguntas}
@@ -565,6 +566,10 @@ const titulo = paso === 'tipo' ? 'Elige el tipo de test'
       }}
     />
   </div>
+
+  {numeroNoValido && (
+    <div style={{ marginTop: '10px', fontSize: '12px', color: 'var(--hx-b45309)' }}>Escribe un número de 1 en adelante.</div>
+  )}
 
   {excedeMaxPorTest && (
     <div style={{ marginTop: '10px', padding: '12px', background: 'var(--c-superficie)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
@@ -735,7 +740,9 @@ function AvisoTemasSinPreguntas({
   temasSeleccionados,
   temasSinPreguntas,
   todosSinPreguntas,
+  deBloque = false,
 }: {
+  deBloque?: boolean;
   temas: any[];
   temasSeleccionados: string[];
   temasSinPreguntas: string[];
@@ -771,10 +778,10 @@ function AvisoTemasSinPreguntas({
         </div>
         <div style={{ fontSize: '12px', color: 'var(--hx-c2410c)', marginTop: '2px', lineHeight: 1.4 }}>
           {todosSinPreguntas
-            ? 'Elige otro tema para poder continuar.'
+            ? `Elige otro ${deBloque ? 'bloque' : 'tema'} para poder continuar.`
             : 'Puedes continuar: el test se generará solo con los temas que sí tienen preguntas.'}
         </div>
       </div>
     </div>
   );
-}
+}

@@ -5,7 +5,8 @@ import { useRouter, useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
-import { ArrowLeft, Play, Pause, BookOpen, Lightbulb, Network, AlertTriangle, HelpCircle, Check, User, Highlighter, Trash2, X, ChevronRight, CheckCircle2, XCircle, FileText, Minus, Plus } from 'lucide-react';
+import { motivoSuscripcion } from '@/lib/acceso';
+import { ArrowLeft, Play, Pause, BookOpen, Lightbulb, Network, AlertTriangle, HelpCircle, Check, User, Highlighter, Trash2, X, ChevronRight, CheckCircle2, XCircle, FileText, Minus, Plus, Lock } from 'lucide-react';
 import { BotonEnPapel } from '@/components/temario/TemarioPapel';
 import { elegirVoz } from '@/lib/voces';
 import { FooterNavegacion } from '@/components/ui/FooterNavegacion';
@@ -165,10 +166,10 @@ export default function ApunteOploraPage() {
     if (!cargando && !usuario) router.push('/app/login');
   }, [usuario, cargando, router]);
 
-  const { data: apunte, isLoading, isError, refetch } = useQuery({
+  const { data: apunte, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['apunte-oplora', id],
     queryFn: async () => {
-      const res = await api.get(`/apuntes-oplora/${id}`);
+      const res = await api.get(`/apuntes-oplora/${id}`, { sinHojaSuscripcion: true } as any);
       return res.data;
     },
     enabled: !!usuario && !!id,
@@ -373,7 +374,47 @@ const mapaNombresLey = useMemo(() => construirMapaNombres(leyesOposicion), [leye
     if (audioPlaying) hablarDesde(fragmentoActual.current, nuevo, velocidad);
   };
 
-const tiempoInicioLectura = useRef(Date.now());
+// ⭐ Progreso de lectura: cuenta hasta donde se ha bajado, al ritmo mínimo de lectura y partiendo de
+// lo ya leído otros días (antes, al volver a un apunte largo, no avanzaba hasta «releerlo» entero,
+// y bajar deprisa y quedarse leyendo no contaba nada).
+const alcanzado = useRef(0);
+const base = useRef<number | null>(null);
+const segundosLeyendo = useRef(0);
+useEffect(() => { if (progresoGuardado && base.current === null) base.current = progresoGuardado.porcentaje ?? 0; }, [progresoGuardado]);
+
+const calcularProgreso = () => {
+  const el = contentRef.current;
+  if (!el) return;
+  const alto = el.scrollHeight - el.clientHeight;
+  alcanzado.current = Math.max(alcanzado.current, alto > 0 ? Math.min(100, (el.scrollTop / alto) * 100) : 100);
+  const numPalabras = apunte?.numPalabras ?? apunte?.contenidoEstructurado?.estadisticas?.numPalabras ?? 0;
+  const segundosTotales = (numPalabras / 200) * 60 * 0.5; // la mitad de lo que se tarda a 200 palabras/min
+  const permitido = segundosTotales > 0 ? (base.current ?? 0) + (segundosLeyendo.current / segundosTotales) * 100 : 100;
+  const nuevo = Math.min(100, Math.round(Math.min(alcanzado.current, permitido)));
+  setProgreso((prev) => Math.max(prev, nuevo));
+};
+const calcularRef = useRef(calcularProgreso);
+useEffect(() => { calcularRef.current = calcularProgreso; });
+useEffect(() => {
+  if (!apunte?.id) return;
+  const t = setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    segundosLeyendo.current += 1;
+    calcularRef.current();
+  }, 1000);
+  return () => clearInterval(t);
+}, [apunte?.id]);
+
+// Se guarda como mucho cada 5 segundos (y al salir)
+useEffect(() => {
+  if (progreso <= (progresoGuardado?.porcentaje ?? 0)) return;
+  const espera = Math.max(0, 5000 - (Date.now() - ultimoGuardado.current));
+  clearTimeout(throttleTimeout.current);
+  throttleTimeout.current = setTimeout(() => {
+    ultimoGuardado.current = Date.now();
+    api.post(`/apuntes-oplora/${id}/progreso`, { porcentaje: progreso }).catch(() => {});
+  }, espera);
+}, [id, progreso, progresoGuardado]);
 
 // ⭐ La cabecera se recoge al bajar (más sitio para leer) y vuelve al subir
 const [cabeceraRecogida, setCabeceraRecogida] = useState(false);
@@ -390,34 +431,29 @@ const updateProgreso = () => {
   else if (delta < -8) setCabeceraRecogida(false);
   if (Math.abs(delta) > 8 || y < 40) ultimoScroll.current = y;
   
-  const pctScroll = Math.round((el.scrollTop / (el.scrollHeight - el.clientHeight)) * 100) || 0;
-  const pctScrollLimitado = Math.min(100, pctScroll);
-
-  const numPalabras = apunte?.numPalabras ?? apunte?.contenidoEstructurado?.estadisticas?.numPalabras ?? 0;
-  const palabrasPorMinuto = 200;
-  const tiempoMinimoSegundos = numPalabras > 0
-    ? (numPalabras * (pctScrollLimitado / 100) / palabrasPorMinuto) * 60 * 0.5
-    : 0;
-
-  const tiempoTranscurridoSegundos = (Date.now() - tiempoInicioLectura.current) / 1000;
-
-  const pctConsolidable = tiempoTranscurridoSegundos >= tiempoMinimoSegundos ? pctScrollLimitado : progreso;
-
-  setProgreso((prev) => Math.max(prev, pctConsolidable));
-
-  const ahora = Date.now();
-  if (ahora - ultimoGuardado.current > 5000) {
-    ultimoGuardado.current = ahora;
-    clearTimeout(throttleTimeout.current);
-    throttleTimeout.current = setTimeout(() => {
-      api.post(`/apuntes-oplora/${id}/progreso`, { porcentaje: pctConsolidable }).catch(() => {});
-    }, 300);
-  }
+  calcularProgreso();
 };
 
   if (cargando || isLoading) {
     return (
       <CargaEsqueleto variante="apunte" fondo={BG_APP} texto="Abriendo apunte" />
+    );
+  }
+
+  // ⭐ Apunte de OPLORA sin suscripción: se dice (antes salía «No se ha podido cargar»)
+  if (motivoSuscripcion(error)) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: BG_APP, padding: '1.25rem' }}>
+        <div style={{ textAlign: 'center', maxWidth: 340 }}>
+          <div style={{ width: 48, height: 48, borderRadius: 14, background: 'var(--c-azul-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 10px' }}>
+            <Lock size={21} color="var(--c-azul)" />
+          </div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: TEXT_PRIMARY }}>Este apunte está incluido en OPLORA</div>
+          <div style={{ fontSize: 13, color: TEXT_SECONDARY, marginTop: 6, lineHeight: 1.5 }}>Con tu cuenta gratuita puedes estudiar el Tema 1 completo.</div>
+          <button onClick={() => router.push('/app/suscripciones')} style={{ width: '100%', marginTop: 16, padding: 13, background: 'var(--c-primario)', color: 'var(--c-primario-texto)', border: 'none', borderRadius: 12, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>Ver OPLORA</button>
+          <button onClick={() => router.back()} style={{ width: '100%', marginTop: 4, padding: 12, background: 'none', color: TEXT_SECONDARY, border: 'none', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Volver</button>
+        </div>
+      </div>
     );
   }
 

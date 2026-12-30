@@ -9,6 +9,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { useGuardiaAtras } from '@/lib/enCurso';
 import { ArrowLeft, X, Clock, CheckCircle2, XCircle, Lightbulb, Medal } from 'lucide-react';
 import { IconoModalidad } from '@/components/psicotecnicos/iconos';
 import { BG_DASHBOARD as BG_APP, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, COLOR_PSICO, COLOR_PSICO_BG } from '@/styles/tokens';
@@ -73,6 +74,8 @@ export default function PsicotecnicoTipoPage() {
   const [errorInicio, setErrorInicio] = useState('');
   const [iniciando, setIniciando] = useState(false);
   const [confirmarSalida, setConfirmarSalida] = useState(false);
+  // ⭐ El «atrás» del móvil pregunta antes de salir
+  useGuardiaAtras(fase === 'jugando', () => setConfirmarSalida(true));
 
   const [preguntas, setPreguntas] = useState<any[]>([]);
   const [indice, setIndice] = useState(0);
@@ -184,7 +187,11 @@ export default function PsicotecnicoTipoPage() {
     // La solución solo se pide tras contestar esta pregunta concreta.
     api
       .get(`/psicotecnicos/preguntas/${preguntaId}/correcta`)
-      .then((res) => setCorrectaTexto(res.data?.correctaTexto ?? null))
+      .then((res) => {
+        setCorrectaTexto(res.data?.correctaTexto ?? null);
+        // La explicación llega con la solución (antes venía ya con la pregunta)
+        if (res.data?.explicacion) setPreguntas((l) => l.map((p) => (p.id === preguntaId ? { ...p, explicacion: res.data.explicacion } : p)));
+      })
       .catch(() => setErrorCorreccion(true));
   };
 

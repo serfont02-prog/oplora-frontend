@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { elegirConvocatoria } from '@/lib/convocatoria';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { plazo, quedaPlazo } from '@/lib/fechas';
+import { useAcceso, temaBloqueado, pedirSuscripcion } from '@/lib/acceso';
 import { Plus, ChevronRight, ChevronLeft, ChevronDown, Brain, Lock, Swords, Shuffle, Loader2, ClipboardCheck, Layers, Landmark, Scale, BookOpen, Clock, Handshake, Crown, X, AlertTriangle, Check, UserX, Ban, RotateCcw, Hourglass } from 'lucide-react';
 import { FooterNavegacion } from '@/components/ui/FooterNavegacion';
 import { AvatarPerfil } from '@/components/AvatarUsuarioPerfil';
@@ -145,15 +147,6 @@ function retoCaducado(reto: any): boolean {
   return !!reto.fechaFin && new Date(reto.fechaFin).getTime() < Date.now();
 }
 
-function tiempoRestante(fechaFin: string): string {
-  const restante = new Date(fechaFin).getTime() - Date.now();
-  if (restante <= 0) return 'Caducado';
-  const horas = Math.floor(restante / (1000 * 60 * 60));
-  if (horas < 1) return `${Math.floor(restante / (1000 * 60))} min restantes`;
-  if (horas < 24) return `${horas}h restantes`;
-  return `${Math.floor(horas / 24)}d restantes`;
-}
-
 // ⭐ Texto descriptivo unificado para todos los retos (sistema y duelos):
 // "{Tipo} · {Tema N|Oposición} · {N preguntas|tarjetas}". Un único sitio para que
 // diario, semanal, en curso e historial no vuelvan a divergir en redacción.
@@ -274,7 +267,7 @@ const oposicionId = usuario?.oposicionActiva?.id;
     if (!cargando && !usuario) router.push('/app/login');
   }, [usuario, cargando, router]);
 
-  const { data: misRetos = [] } = useQuery({
+  const { data: misRetos = [], isError: e1 } = useQuery({
     queryKey: ['mis-retos'],
     queryFn: async () => {
       const res = await api.get('/retos/mis-retos');
@@ -292,7 +285,7 @@ const oposicionId = usuario?.oposicionActiva?.id;
     return () => clearTimeout(t);
   }, [misRetos]);
 
-  const { data: misRetosFC = [] } = useQuery({
+  const { data: misRetosFC = [], isError: e2 } = useQuery({
     queryKey: ['mis-retos-fc'],
     queryFn: async () => {
       const res = await api.get('/flashcards/mis-retos');
@@ -301,7 +294,7 @@ const oposicionId = usuario?.oposicionActiva?.id;
     enabled: !!usuario,
   });
 
-  const { data: misRetosPsico = [] } = useQuery({
+  const { data: misRetosPsico = [], isError: e3 } = useQuery({
     queryKey: ['mis-retos-psico'],
     queryFn: async () => {
       const res = await api.get('/psicotecnicos/mis-retos');
@@ -324,6 +317,9 @@ const oposicionId = usuario?.oposicionActiva?.id;
   });
 
   const psicoDisponible = configPsicotecnicos.length > 0;
+  // ⭐ Sin suscripción solo se puede retar con el Tema 1: candados desde el principio (antes se
+  // rellenaba todo y el error salía al enviar)
+  const { acceso, completo } = useAcceso(!!usuario);
 
   // Pre-flight de disponibilidad para el tipo psicotécnico elegido — mismo
   // "avisar pero no bloquear" que ya usa Test para tema/ley.
@@ -368,6 +364,12 @@ const oposicionId = usuario?.oposicionActiva?.id;
     enabled: !!convocatoriaReto?.id && modalAbierto,
   });
 
+  const temaGratisId = completo ? null : temas.find((t: any) => !temaBloqueado(acceso, t.numero))?.id ?? null;
+  useEffect(() => {
+    if (!modalAbierto || !temaGratisId) return;
+    setForm((f) => (f.tipoReto === 'tema' && f.temaId === temaGratisId ? f : { ...f, tipoReto: 'tema', temaId: temaGratisId, versionLeyId: '' }));
+  }, [modalAbierto, temaGratisId]);
+
   const { data: leyes = [] } = useQuery({
     queryKey: ['leyes-reto', oposicionId],
     queryFn: async () => {
@@ -386,6 +388,7 @@ const oposicionId = usuario?.oposicionActiva?.id;
     enabled: !!retoPreview,
   });
 
+  const enviandoReto = useRef(false);
   const [retoRecienCreado, setRetoRecienCreado] = useState<string | null>(null);
 
   const formInicial = {
@@ -515,6 +518,7 @@ const oposicionId = usuario?.oposicionActiva?.id;
 
  const misRetosFCNormalizados = misRetosFC.map((r: any) => normalizarRetoFC(r, (usuario as any)?.id));
  const misRetosPsicoNormalizados = misRetosPsico.map((r: any) => normalizarRetoPsico(r, (usuario as any)?.id));
+ const errorRetos = e1 || e2 || e3;
  const misRetosTodos = [...misRetos, ...misRetosFCNormalizados, ...misRetosPsicoNormalizados];
 
  const retosUsuarioPendientes = misRetosTodos.filter(
@@ -610,7 +614,7 @@ const oposicionId = usuario?.oposicionActiva?.id;
           <section>
             <div style={{ fontSize: 13, fontWeight: 600, color: TEXT_SECONDARY, marginBottom: 12, padding: '0 4px' }}>Mis duelos</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, padding: '0 4px' }}>
-              <CirculoReto valor={`${statsRetos.victorias}`} porcentaje={(statsRetos.victorias / statsRetos.total) * 100} color="var(--hx-16a34a)" label="Victorias" sub={`de ${statsRetos.total} duelos`} />
+              <CirculoReto valor={`${statsRetos.victorias}`} porcentaje={(statsRetos.victorias / statsRetos.total) * 100} color="var(--hx-16a34a)" label="Victorias" sub={`de ${statsRetos.total} ${statsRetos.total === 1 ? 'duelo' : 'duelos'}`} />
               <CirculoReto valor={`${statsRetos.pct}%`} porcentaje={statsRetos.pct} color={COLOR_RETOS} label="% victorias" sub={statsRetos.empates > 0 ? `${statsRetos.empates} ${statsRetos.empates === 1 ? 'empate' : 'empates'}` : 'Sin empates'} />
               <CirculoReto valor={`${teToca.length}`} porcentaje={teToca.length > 0 ? 100 : 0} color="var(--hx-d97706)" label="Te toca" sub={teToca.length === 1 ? 'reto por jugar' : 'retos por jugar'} />
             </div>
@@ -645,7 +649,9 @@ const oposicionId = usuario?.oposicionActiva?.id;
           </div>
           {teToca.length === 0 ? (
             <div style={{ background: 'var(--c-superficie)', borderRadius: 18, boxShadow: SOMBRA, padding: '16px', fontSize: 13, color: TEXT_MUTED, lineHeight: 1.5 }}>
-              {retosUsuarioPendientes.length === 0 && retosUsuarioCompletados.length === 0
+              {errorRetos && misRetosTodos.length === 0
+                ? 'No se han podido cargar tus duelos. Revisa tu conexión.'
+                : retosUsuarioPendientes.length === 0 && retosUsuarioCompletados.length === 0
                 ? 'Todavía no tienes duelos. Reta a otro opositor de tu convocatoria y compara quién sabe más.'
                 : 'No tienes ningún reto pendiente de jugar.'}
             </div>
@@ -656,7 +662,8 @@ const oposicionId = usuario?.oposicionActiva?.id;
                   key={p.id} p={p} usuario={usuario}
                   onAbrir={() => p.reto._esFC ? router.push(`/app/retos/fc/${p.reto.id}`) : p.reto._esPsico ? router.push(`/app/retos/psico/${p.reto.id}`) : setRetoPreview(p.reto.id)}
                   onJugar={() => p.reto._esFC ? router.push(`/app/retos/fc/${p.reto.id}?directo=true`) : p.reto._esPsico ? router.push(`/app/retos/psico/${p.reto.id}?directo=true`) : router.push(`/app/retos/${p.reto.id}?directo=true`)}
-                  onQuitar={() => confirmarAccion(p.reto, p.reto.creador?.id === (usuario as any)?.id ? 'cancelar' : 'rechazar')}
+                  // Si el rival ya lo ha jugado no se puede quitar: se juega o caduca
+                  onQuitar={p.reto.participaciones?.some((x: any) => x.completado) ? undefined : () => confirmarAccion(p.reto, p.reto.creador?.id === (usuario as any)?.id ? 'cancelar' : 'rechazar')}
                 />
               ))}
             </div>
@@ -675,8 +682,6 @@ const oposicionId = usuario?.oposicionActiva?.id;
                 <TarjetaDuelo
                   key={p.id} p={p} usuario={usuario}
                   onAbrir={() => p.reto._esFC ? router.push(`/app/retos/fc/${p.reto.id}`) : p.reto._esPsico ? router.push(`/app/retos/psico/${p.reto.id}`) : setRetoPreview(p.reto.id)}
-                  // Solo quien lo lanzó puede cancelarlo mientras el rival no lo haya jugado
-                  onQuitar={p.reto.creador?.id === (usuario as any)?.id ? () => confirmarAccion(p.reto, 'cancelar') : undefined}
                 />
               ))}
             </div>
@@ -878,10 +883,11 @@ const oposicionId = usuario?.oposicionActiva?.id;
                     { key: 'psico', Icon: Brain, color: COLOR_PSICO, label: 'Psicotécnicos' },
                   ].map(({ key, Icon, color, label }) => {
                     const bloqueadoPsico = key === 'psico' && !psicoDisponible;
+                    const dePago = key === 'psico' && psicoDisponible && !completo;
                     return (
                     <button
                       key={key}
-                      onClick={() => { if (bloqueadoPsico) return; setForm({ ...form, categoria: key as CategoriaReto, psicoTipo: '' }); }}
+                      onClick={() => { if (bloqueadoPsico) return; if (dePago) { pedirSuscripcion(); return; } setForm({ ...form, categoria: key as CategoriaReto, psicoTipo: '' }); }}
                       disabled={bloqueadoPsico}
                       style={{
                         flex: 1, padding: '10px 6px', borderRadius: '12px', cursor: bloqueadoPsico ? 'not-allowed' : 'pointer', textAlign: 'center',
@@ -890,10 +896,10 @@ const oposicionId = usuario?.oposicionActiva?.id;
                         opacity: bloqueadoPsico ? 0.45 : 1,
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '4px' }}>{bloqueadoPsico ? <Lock size={18} color="var(--hx-9ca3af)" /> : <Icon size={18} color={color} />}</div>
+                      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '4px' }}>{bloqueadoPsico || dePago ? <Lock size={18} color="var(--hx-9ca3af)" /> : <Icon size={18} color={color} />}</div>
                       <div style={{ fontSize: '11px', fontWeight: 500, color: TEXT_PRIMARY }}>{label}</div>
-                      {bloqueadoPsico && (
-                        <div style={{ fontSize: '9px', color: TEXT_MUTED, marginTop: '2px' }}>No disponible</div>
+                      {(bloqueadoPsico || dePago) && (
+                        <div style={{ fontSize: '10px', color: TEXT_MUTED, marginTop: '2px' }}>{dePago ? 'Incluido en OPLORA' : 'No disponible'}</div>
                       )}
                     </button>
                     );
@@ -953,10 +959,13 @@ const oposicionId = usuario?.oposicionActiva?.id;
                   ].map(({ key, Icon, label }) => (
                     <button
                       key={key}
-                      onClick={() => setForm({ ...form, tipoReto: key as TipoRetoUsuario, temaId: '', versionLeyId: '' })}
+                      onClick={() => {
+                        if (!completo) { if (key !== 'tema') pedirSuscripcion(); return; }
+                        setForm({ ...form, tipoReto: key as TipoRetoUsuario, temaId: '', versionLeyId: '' });
+                      }}
                       style={{ flex: 1, padding: '10px 6px', borderRadius: '12px', cursor: 'pointer', textAlign: 'center', border: form.tipoReto === key ? '2px solid var(--hx-111827)' : 'none', background: 'var(--c-superficie)' }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '4px' }}><Icon size={18} color={TEXT_PRIMARY} /></div>
+                      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '4px' }}>{!completo && key !== 'tema' ? <Lock size={18} color="var(--hx-9ca3af)" /> : <Icon size={18} color={TEXT_PRIMARY} />}</div>
                       <div style={{ fontSize: '11px', fontWeight: 500, color: TEXT_PRIMARY }}>{label}</div>
                     </button>
                   ))}
@@ -984,9 +993,12 @@ const oposicionId = usuario?.oposicionActiva?.id;
                 >
                   <option value="">Elige un tema...</option>
                   {temas.map((t: any) => (
-                    <option key={t.id} value={t.id}>Tema {t.numero} — {t.titulo.slice(0, 40)}{t.titulo.length > 40 ? '...' : ''}</option>
+                    <option key={t.id} value={t.id} disabled={temaBloqueado(acceso, t.numero)}>Tema {t.numero} — {t.titulo.slice(0, 40)}{t.titulo.length > 40 ? '...' : ''}</option>
                   ))}
                 </select>
+              )}
+              {!completo && (
+                <div style={{ fontSize: 12, color: TEXT_SECONDARY, lineHeight: 1.45 }}>Con tu cuenta gratuita puedes retar con el Tema 1. Con OPLORA, con cualquier tema, ley o toda la oposición.</div>
               )}
               </>
               )}
@@ -1110,9 +1122,9 @@ const oposicionId = usuario?.oposicionActiva?.id;
 
               <div style={{ background: 'var(--c-superficie)', borderRadius: '10px', padding: '10px 12px', fontSize: '12px', color: TEXT_SECONDARY }}>
                 {form.categoria === 'psico'
-                  ? `Tu rival jugará las mismas ${form.numPsico} preguntas psicotécnicas y tendrá ${form.horasPlazo === 168 ? '1 semana' : `${form.horasPlazo} h`} para hacerlo.`
+                  ? `Tu rival jugará las mismas ${form.numPsico} preguntas psicotécnicas y tendrá ${form.horasPlazo === 168 ? '1 semana' : `${form.horasPlazo} h`} para contestarlas.`
                   : form.categoria === 'fc'
-                  ? `Tu rival jugará las mismas ${form.numFC} flashcards y tendrá ${form.horasPlazo === 168 ? '1 semana' : `${form.horasPlazo} h`} para hacerlo.`
+                  ? `Tu rival jugará las mismas ${form.numFC} flashcards y tendrá ${form.horasPlazo === 168 ? '1 semana' : `${form.horasPlazo} h`} para contestarlas.`
                   : `Tu rival hará el mismo test y tendrá ${form.horasPlazo === 168 ? '1 semana' : `${form.horasPlazo} h`} para hacerlo.`}
               </div>
               </>
@@ -1125,7 +1137,13 @@ const oposicionId = usuario?.oposicionActiva?.id;
             <div style={{ padding: '0.85rem 1.5rem 1.25rem', flexShrink: 0, borderTop: '1px solid rgba(17,24,39,0.06)' }}>
               <button
                 onClick={() => {
-                  if (paso === 'resumen') { crearReto.mutate(); return; }
+                  // Dos toques seguidos creaban dos duelos
+                  if (paso === 'resumen') {
+                    if (enviandoReto.current) return;
+                    enviandoReto.current = true;
+                    crearReto.mutate(undefined, { onSettled: () => { enviandoReto.current = false; } });
+                    return;
+                  }
                   setPaso(PASOS[PASOS.indexOf(paso) + 1]);
                 }}
                 disabled={!pasoValido || (paso === 'resumen' && crearReto.isPending)}
@@ -1260,7 +1278,7 @@ const oposicionId = usuario?.oposicionActiva?.id;
                     </span>
                     {!ambosCompletados && !caducadoPreview && retoDetalle.fechaFin && (
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600, color: TEXT_SECONDARY }}>
-                        <Clock size={12} /> {tiempoRestante(retoDetalle.fechaFin)}
+                        <Clock size={12} /> {quedaPlazo(retoDetalle.fechaFin)}
                       </span>
                     )}
                   </div>
@@ -1476,6 +1494,8 @@ function colorPorTiempoRestante(fechaFin: string, fechaInicio: string): string {
   return 'var(--hx-dc2626)'; // rojo — poco tiempo
 }
 
+const notaTexto = (n: number | string) => Number(n).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 export function DueloReto({ reto, usuarioActual, mostrarBarraTiempo = false, tipo = 'test' }: any) {
   const esFC = tipo === 'fc';
   const esPsico = tipo === 'psico';
@@ -1489,6 +1509,9 @@ export function DueloReto({ reto, usuarioActual, mostrarBarraTiempo = false, tip
   const ambosCompletados = yo?.completado && rival?.completado;
   const empate = ambosCompletados && yo.posicion === rival.posicion;
   const yoGano = ambosCompletados && !empate && yo.posicion === 1;
+  // ⭐ En los duelos de test decide la nota (los fallos restan): se enseña la nota y no el % de
+  // aciertos, que podía hacer ganar al que tenía el número más bajo
+  const conNota = !esFC && !esPsico && ambosCompletados && yo.puntuacion != null && rival.puntuacion != null;
 
   const yoSoyCreador = reto.creador?.id === usuarioActual?.id;
   const rivalEsCreador = reto.creador?.id === rival?.usuario?.id;
@@ -1503,7 +1526,7 @@ export function DueloReto({ reto, usuarioActual, mostrarBarraTiempo = false, tip
   const mostrarTiempo = mostrarBarraTiempo && !ambosCompletados;
   const colorTiempo = colorPorTiempoRestante(reto.fechaFin, reto.creadoEn);
   const pctTiempo = Math.max(0, Math.min(100, ((new Date(reto.fechaFin).getTime() - Date.now()) / (new Date(reto.fechaFin).getTime() - new Date(reto.creadoEn).getTime())) * 100));
-  const etiquetaTiempo = tiempoRestante(reto.fechaFin).replace(' restantes', '');
+  const etiquetaTiempo = plazo(reto.fechaFin) ?? 'Caducado';
 
   const avatarCompacto = (persona: any, esCreadorDeEste: boolean, esGanador: boolean, esEmpate: boolean) => (
     <div style={{
@@ -1548,7 +1571,7 @@ export function DueloReto({ reto, usuarioActual, mostrarBarraTiempo = false, tip
             {yo?.usuario?.nick ?? yo?.usuario?.nombre ?? 'Tú'} <span style={{ color: TEXT_MUTED, fontWeight: 500 }}>(tú)</span>
           </div>
           <div style={{ fontSize: '15px', fontWeight: 800, lineHeight: 1.2, color: (ambosCompletados && yoGano) ? colorGanador : TEXT_PRIMARY }}>
-            {yo?.completado ? `${yo.porcentaje}%` : <span style={{ fontSize: '12px', color: TEXT_MUTED, fontWeight: 500 }}>Pendiente</span>}
+            {yo?.completado ? (conNota ? notaTexto(yo.puntuacion) : `${yo.porcentaje}%`) : <span style={{ fontSize: '12px', color: TEXT_MUTED, fontWeight: 500 }}>Pendiente</span>}
           </div>
         </div>
       </div>
@@ -1586,7 +1609,7 @@ export function DueloReto({ reto, usuarioActual, mostrarBarraTiempo = false, tip
             {!rival?.completado ? (
               <span style={{ fontSize: '12px', color: TEXT_MUTED, fontWeight: 500 }}>Pendiente</span>
             ) : yoCompletado ? (
-              `${rival.porcentaje}%`
+              conNota ? notaTexto(rival.puntuacion) : `${rival.porcentaje}%`
             ) : (
               <span style={{ fontSize: '12px', color: 'var(--hx-15803d)', fontWeight: 600 }}>Hecho</span>
             )}
@@ -1651,7 +1674,7 @@ function WidgetHistorialRetos({ retosCompletados, usuario, onVer }: any) {
                   {expirado ? 'Caducado' : empate ? 'Empate' : gane ? 'Victoria' : 'Derrota'} vs {rival?.nick ?? rival?.nombre ?? 'Usuario'}
                 </div>
                 <div style={{ fontSize: '12px', color: TEXT_MUTED, marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {expirado ? 'Se acabó el plazo' : `${p.porcentaje ?? 0}% · ${rivalParticipacion?.porcentaje ?? '?'}%`} · {descripcionReto(p.reto)}
+                  {expirado ? 'Se acabó el plazo' : !esFC && !esPsico && p.puntuacion != null && rivalParticipacion?.puntuacion != null ? `Nota ${notaTexto(p.puntuacion)} a ${notaTexto(rivalParticipacion.puntuacion)}` : `${p.porcentaje ?? 0}% a ${rivalParticipacion?.porcentaje ?? '?'}%`} · {descripcionReto(p.reto)}
                 </div>
               </div>
               <ChevronRight size={16} color="var(--hx-c4c9d2)" style={{ flexShrink: 0 }} />
@@ -1701,7 +1724,7 @@ function TarjetaDuelo({ p, usuario, onAbrir, onJugar, onQuitar }: { p: any; usua
   const esPsico = !!p.reto._esPsico;
   const esCreador = p.reto.creador?.id === usuario?.id;
   const rival = p.reto.participaciones?.find((x: any) => x.usuario?.id !== usuario?.id)?.usuario ?? p.reto.creador;
-  const restante = p.reto.fechaFin ? tiempoRestante(p.reto.fechaFin).replace(' restantes', '') : null;
+  const restante = plazo(p.reto.fechaFin);
   const urgente = p.reto.fechaFin && new Date(p.reto.fechaFin).getTime() - Date.now() < 6 * 3600 * 1000;
   return (
     <div style={{ background: 'var(--c-superficie)', borderRadius: 18, boxShadow: SOMBRA, overflow: 'hidden' }}>
@@ -1713,7 +1736,7 @@ function TarjetaDuelo({ p, usuario, onAbrir, onJugar, onQuitar }: { p: any; usua
         </div>
         <DueloReto reto={p.reto} usuarioActual={usuario} tipo={esFC ? 'fc' : esPsico ? 'psico' : 'test'} />
         {p.reto.mensaje && !esCreador && (
-          <div style={{ fontSize: 12, color: TEXT_SECONDARY, marginTop: 10, fontStyle: 'italic', background: 'var(--hx-fbf7f5)', borderRadius: 10, padding: '7px 10px' }}>
+          <div style={{ fontSize: 12, color: TEXT_SECONDARY, marginTop: 10, fontStyle: 'italic', background: 'var(--hx-fbf7f5)', borderRadius: 10, padding: '7px 10px', overflowWrap: 'anywhere' }}>
             “{p.reto.mensaje}”
           </div>
         )}
@@ -1722,7 +1745,7 @@ function TarjetaDuelo({ p, usuario, onAbrir, onJugar, onQuitar }: { p: any; usua
         {restante && (
           <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: urgente ? 'var(--hx-dc2626)' : TEXT_MUTED, flex: 1 }}>
             {onJugar ? <Clock size={13} /> : <Hourglass size={13} />}
-            {onJugar ? `Quedan ${restante}` : `Tu rival tiene ${restante}`}
+            {onJugar ? quedaPlazo(p.reto.fechaFin) : `Tu rival tiene ${restante}`}
           </span>
         )}
         {onQuitar && (

@@ -69,6 +69,8 @@ interface AuthContextType {
   actualizarUsuario: (data: Partial<Usuario>) => void; 
   /** Vuelve a pedir el usuario al servidor (puntos, nivel, racha…). */
   refrescarUsuario: () => Promise<void>;
+  /** Tras cambiar la contraseña, el servidor da una sesión nueva (las demás se cierran). */
+  cambiarToken: (token: string) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -166,6 +168,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
 
+  // ⭐ Si en otra pestaña se cierra la sesión o entra otra persona, esta se recarga: cada petición usa
+  // la sesión guardada, así que lo que se escribiera aquí iba a la cuenta de la otra
+  useEffect(() => {
+    const alCambiar = (e: StorageEvent) => {
+      if (e.key !== 'token' && e.key !== null) return;
+      const idDe = (t: string | null) => { try { return JSON.parse(atob(t!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub ?? null; } catch { return null; } };
+      const ahora = localStorage.getItem('token');
+      if (idDe(ahora) !== idDe(e.oldValue) || !ahora) { window.location.reload(); return; }
+      api.defaults.headers.common['Authorization'] = `Bearer ${ahora}`; // misma cuenta con sesión nueva
+      setToken(ahora);
+    };
+    window.addEventListener('storage', alCambiar);
+    return () => window.removeEventListener('storage', alCambiar);
+  }, []);
+
   // LOGIN
   const login = async (email: string, password: string) => {
     const res = await api.post('/auth/login', { email, password });
@@ -202,6 +219,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { ...res.data, usuario: perfil.data };
   };
 
+  const cambiarToken = (nuevo: string) => {
+    localStorage.setItem('token', nuevo);
+    ponerCookieSesion(nuevo);
+    api.defaults.headers.common['Authorization'] = `Bearer ${nuevo}`;
+    setToken(nuevo);
+  };
+
   // LOGOUT
   const logout = () => {
     localStorage.removeItem('token');
@@ -224,11 +248,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         cargando,
         actualizarUsuario, // ⭐ Ahora sí está expuesto
         refrescarUsuario,
+        cambiarToken,
       }}
     >
       {children}
     </AuthContext.Provider>
   );
+}
+
+/** ⭐ Pantalla de entrada: Inicio, o el paso del alta en el que se quedó. */
+export function rutaInicial(u: { onboardingGeneralCompletado?: boolean; oposicionActiva?: { id: string } | null } | null | undefined): string {
+  if (u?.onboardingGeneralCompletado) return '/app/dashboard';
+  return u?.oposicionActiva?.id ? '/app/onboarding/experiencia' : '/app/onboarding/oposicion';
 }
 
 export function useAuth() {

@@ -4,6 +4,7 @@ import { useSearchParams, useParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
+import { diasDeCalendario } from '@/lib/fechas';
 import { ArrowLeft, ExternalLink, FileText, ChevronRight, CalendarClock, X } from 'lucide-react';
 import { useState } from 'react';
 import { BG_NEUTRAL as BG_APP } from '@/styles/tokens';
@@ -20,7 +21,7 @@ const COLOR_SIMULACRO_BG = 'var(--hx-ede9dd)';
 /** Días que faltan hasta una fecha (null si ya pasó o no hay) */
 function diasHasta(f?: string | null): number | null {
   if (!f) return null;
-  const d = Math.ceil((new Date(f).getTime() - Date.now()) / 86400000);
+  const d = diasDeCalendario(f); // ⭐ días de calendario (redondeando horas salía uno de más)
   return d >= 0 ? d : null;
 }
 
@@ -245,7 +246,7 @@ const esLaMia = convocatoria.id === convocatoriaActivaId;
                             {ex.totalPreguntas > 0 && (
                                 <button
                                 onClick={() => router.push(`/app/entrenamiento/simulacro/${ex.id}`)}
-                                style={{ fontSize: 11, fontWeight: 700, color: 'white', background: COLOR_SIMULACRO, border: 'none', borderRadius: 8, padding: '4px 8px', cursor: 'pointer' }}
+                                style={{ fontSize: 11, fontWeight: 700, color: 'var(--c-primario-texto)', background: COLOR_SIMULACRO, border: 'none', borderRadius: 8, padding: '4px 8px', cursor: 'pointer' }}
                                 >
                                 Hacer examen
                                 </button>
@@ -266,7 +267,7 @@ const esLaMia = convocatoria.id === convocatoriaActivaId;
             )}
             {convocatoria.notaMinimaAprobado && (
             <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 4 }}>
-                Nota mínima: {convocatoria.notaMinimaAprobado}
+                Nota mínima: {Number(convocatoria.notaMinimaAprobado).toLocaleString('es-ES')}
             </div>
             )}
         </div>

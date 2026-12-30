@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { useAuth } from '@/lib/auth';
+import { useAuth, rutaInicial } from '@/lib/auth';
 import CargaOplora from '@/components/marca/CargaOplora';
 
 // ⭐ Mientras se comprueba la sesión (o se redirige) se muestra el logo completo cargando, no una pantalla en blanco.
@@ -38,7 +38,7 @@ export default function AppLayout({
     if (usuario.onboardingGeneralCompletado) return;
     if (pathname.startsWith('/app/onboarding')) return;
 
-    router.replace('/app/onboarding/oposicion');
+    router.replace(rutaInicial(usuario));
   }, [usuario, cargando, pathname, router, esRutaPublica]);
 
   if (esRutaPublica) {

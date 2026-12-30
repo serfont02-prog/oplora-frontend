@@ -107,7 +107,7 @@ function Flashcards() {
   });
 
   // ⭐ Solo el número (antes se descargaban hasta 99 tarjetas para contarlas)
-  const { data: nPendientes = 0 } = useQuery({
+  const { data: nPendientes = 0, isError: errorPendientes } = useQuery({
     queryKey: ['pendientes-fc', oposicionId, 'total'],
     queryFn: async () => Number((await api.get(`/flashcards/pendientes/${oposicionId}/total`)).data?.total ?? 0),
     enabled: !!oposicionId,
@@ -195,18 +195,18 @@ function Flashcards() {
           <div style={{ background: 'var(--c-superficie)', borderRadius: 18, padding: 16, boxShadow: SOMBRA, display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div style={{ width: 40, height: 40, borderRadius: 12, background: COLOR_FC_BG, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                {nPendientes > 0 ? <Layers size={20} color={COLOR_FC} /> : <CheckCircle2 size={20} color="var(--hx-16a34a)" />}
+                {nPendientes > 0 || errorPendientes ? <Layers size={20} color={COLOR_FC} /> : <CheckCircle2 size={20} color="var(--hx-16a34a)" />}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 15, fontWeight: 700, color: TEXT_PRIMARY }}>
                   {nPendientes > 0
                     ? `${nPendientes >= MAX_CONTEO ? `Más de ${MAX_CONTEO}` : nPendientes} ${nPendientes === 1 ? 'tarjeta' : 'tarjetas'} por repasar`
-                    : 'Estás al día'}
+                    : errorPendientes ? 'No se han podido cargar tus repasos' : 'Estás al día'}
                 </div>
                 <div style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 1 }}>
                   {nPendientes > 0
                     ? 'Las que toca repasar hoy para no olvidarlas'
-                    : 'No te toca repasar ninguna. Si quieres, empieza nuevas en un tema.'}
+                    : errorPendientes ? 'Revisa tu conexión y vuelve a intentarlo.' : 'No te toca repasar ninguna. Si quieres, empieza nuevas en un tema.'}
                 </div>
               </div>
             </div>

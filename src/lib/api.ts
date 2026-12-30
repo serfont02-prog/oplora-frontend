@@ -44,12 +44,19 @@
       // ⭐ «Esto es de OPLORA»: si el servidor dice que hace falta suscripción (acabada la prueba,
       // solo el Tema 1), se abre la hoja de planes. Una petición puede pedir que no se abra
       // (sinHojaSuscripcion) si su pantalla ya lo explica.
-      if (status === 403 && typeof window !== 'undefined' && !(error?.config as any)?.sinHojaSuscripcion) {
+      if (status === 429 && error.response) {
+        // ⭐ Antes salía «ThrottlerException: Too Many Requests»
+        error.response.data = { message: 'Demasiados intentos seguidos. Espera un minuto y vuelve a probar.' };
+      }
+      if (status === 403 && typeof window !== 'undefined') {
         const m = error?.response?.data?.message;
         if (typeof m === 'string' && m.startsWith('{')) {
           try {
             const d = JSON.parse(m);
-            if (d?.motivo === 'requiere_suscripcion' || d?.motivo === 'tema_bloqueado') {
+            // ⭐ Las pantallas enseñan `message`: se deja el texto y el motivo va aparte (antes se
+            // llegaba a leer {"motivo":"requiere_suscripcion",…})
+            error.response.data = { ...error.response.data, message: d?.mensaje ?? 'Esto está incluido en OPLORA.', motivo: d?.motivo };
+            if (!(error?.config as any)?.sinHojaSuscripcion && (d?.motivo === 'requiere_suscripcion' || d?.motivo === 'tema_bloqueado')) {
               window.dispatchEvent(new CustomEvent('oplora:suscripcion', { detail: d }));
             }
           } catch { /* no es JSON */ }

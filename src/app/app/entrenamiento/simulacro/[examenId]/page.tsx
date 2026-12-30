@@ -44,10 +44,11 @@ export default function SimulacroOficialExamenPage() {
       tiempoMinutos={ejercicio?.tiempoMinutos ?? null}
       fraccionPenalizacion={data.convocatoria?.fraccionPenalizacion}
       notaMinima={data.convocatoria?.notaMinimaAprobado}
-      aviso="Es el examen tal como salió ese día. Se corrige igual que el oficial, con su penalización. Cuando empieces, el tiempo corre sin pausa; si se acaba, el examen se entrega solo."
+      aviso="Es el examen tal como salió ese día. Se corrige igual que el oficial, con su penalización. Cuando se acaba el tiempo, el examen se entrega solo. Si tienes que salir, se guarda y sigues donde lo dejaste."
+      enCurso={{ ref: `oficial:${examenId}`, url: `/app/entrenamiento/simulacro/${examenId}` }}
       onVolver={() => router.push('/app/entrenamiento/simulacro/oficial')}
-      onCorregir={async (respuestas) => {
-        const r = (await api.post(`/temas/examenes/${examenId}/corregir`, { respuestas })).data;
+      onCorregir={async (respuestas, segundos) => {
+        const r = (await api.post(`/temas/examenes/${examenId}/corregir`, { respuestas, tiempoSegundos: segundos })).data;
         queryClient.invalidateQueries({ queryKey: ['progreso-periodo'] });
         return r;
       }}

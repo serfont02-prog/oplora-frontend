@@ -175,7 +175,7 @@ export default function TemarioOposicionPage() {
   });
 
   // Último tema estudiado (mismo dato que "Continúa donde lo dejaste" de Inicio)
-  const { data: ultimoTema } = useQuery({
+  const { data: ultimoGuardado } = useQuery({
     queryKey: ['ultimo-tema-estudiado', oposicionId],
     queryFn: async () => (await api.get(`/sesiones-tema/ultimo/${oposicionId}`)).data,
     enabled: !!usuario && !!oposicionId,
@@ -211,6 +211,11 @@ export default function TemarioOposicionPage() {
   const irATema = (numero: number) => temaBloqueado(acceso, numero)
     ? pedirSuscripcion('tema_bloqueado')
     : router.push(`/app/tema/${oposicionId}/${numero}`);
+  // ⭐ Sin suscripción, si el último tema está bloqueado se propone el gratuito
+  const temaGratis = temas.find((t: any) => !temaBloqueado(acceso, t.numero));
+  const ultimoTema: any = ultimoGuardado && temaBloqueado(acceso, ultimoGuardado.numeroTema)
+    ? (temaGratis ? { temaId: temaGratis.id, numeroTema: temaGratis.numero, tituloTema: temaGratis.titulo } : null)
+    : ultimoGuardado;
   const progUltimo = ultimoTema?.temaId ? progresoPorTemaId[ultimoTema.temaId]?.porcentajeTotal ?? 0 : 0;
 
   return (
@@ -275,7 +280,7 @@ export default function TemarioOposicionPage() {
                     porcentaje={temas.length ? (completados / temas.length) * 100 : 0}
                     color="var(--hx-16a34a)"
                     label="Completados"
-                    sub={`de ${temas.length} temas`}
+                    sub={`de ${temas.length} ${temas.length === 1 ? 'tema' : 'temas'}`}
                   />
                   <CirculoDato
                     valor={`${enCurso}`}
@@ -309,7 +314,7 @@ export default function TemarioOposicionPage() {
 
             {/* Temas */}
             <section>
-              <TituloSeccion derecha={!cargandoTemario && temas.length > 0 ? <span style={{ fontSize: 11, color: TEXT_MUTED }}>{temas.length} temas</span> : undefined}>
+              <TituloSeccion derecha={!cargandoTemario && temas.length > 0 ? <span style={{ fontSize: 11, color: TEXT_MUTED }}>{temas.length} {temas.length === 1 ? 'tema' : 'temas'}</span> : undefined}>
                 Temas
               </TituloSeccion>
 
@@ -413,7 +418,8 @@ export default function TemarioOposicionPage() {
                       Icon={BookOpen} color="var(--hx-b7791f)" bg="var(--hx-fef6e4)"
                       titulo={ap.titulo}
                       sub={[ap.descripcion, ap.tipo?.toUpperCase(), ap.paginas ? `${ap.paginas} págs` : null, ap.tamanoBytes ? `${(ap.tamanoBytes / 1024 / 1024).toFixed(1)} MB` : null].filter(Boolean).join(' · ')}
-                      onClick={() => router.push(`/app/apuntes/${ap.id}`)}
+                      bloqueado={!!acceso && !acceso.completo && ap.tema?.numero !== acceso.temaGratis}
+                      onClick={() => (!!acceso && !acceso.completo && ap.tema?.numero !== acceso.temaGratis ? pedirSuscripcion() : router.push(`/app/apuntes/${ap.id}`))}
                     />
                   ))}
                 </div>
@@ -509,8 +515,8 @@ export default function TemarioOposicionPage() {
   );
 }
 
-function FilaMaterial({ Icon, color, bg, titulo, sub, onClick, href, ultima }: {
-  Icon: any; color: string; bg: string; titulo?: string; sub?: string; onClick?: () => void; href?: string; ultima: boolean;
+function FilaMaterial({ Icon, color, bg, titulo, sub, onClick, href, ultima, bloqueado = false }: {
+  bloqueado?: boolean; Icon: any; color: string; bg: string; titulo?: string; sub?: string; onClick?: () => void; href?: string; ultima: boolean;
 }) {
   const contenido = (
     <>
@@ -522,7 +528,7 @@ function FilaMaterial({ Icon, color, bg, titulo, sub, onClick, href, ultima }: {
         <div style={{ fontSize: 14, fontWeight: 600, color: TEXT_PRIMARY, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', wordBreak: 'break-word' }}>{titulo}</div>
         {sub && <div style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 2, lineHeight: 1.35, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{sub}</div>}
       </div>
-      <ChevronRight size={16} color="var(--hx-c4c9d2)" style={{ flexShrink: 0 }} />
+      {bloqueado ? <Lock size={15} color="var(--hx-9ca3af)" style={{ flexShrink: 0 }} /> : <ChevronRight size={16} color="var(--hx-c4c9d2)" style={{ flexShrink: 0 }} />}
     </>
   );
   const estilo: React.CSSProperties = {

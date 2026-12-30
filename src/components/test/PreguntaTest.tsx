@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, XCircle, X, Lightbulb, Timer } from 'lucide-react';
 import { BG_DASHBOARD as BG_APP, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED } from '@/styles/tokens';
 import { ContenidoOpcion, ImagenEnunciado, opcionesConFigura } from '@/components/psicotecnicos/ContenidoPsico';
+import { useGuardiaAtras } from '@/lib/enCurso';
 import AvisarError from '@/components/avisos/AvisarError';
 import { BotonSalirTest, ConfirmacionInferior } from '@/components/test/SalirTest';
 
@@ -75,6 +76,8 @@ export default function PreguntaTest({
   const pregunta = preguntas[preguntaActual];
   const [confirmarSalir, setConfirmarSalir] = useState(false);
   const [tiempoAgotado, setTiempoAgotado] = useState(false);
+  // ⭐ El «atrás» del móvil pregunta igual que el botón Salir
+  const salirDeVerdad = useGuardiaAtras(!!onSalir, () => setConfirmarSalir(true));
 
   const tiempoTotal = tiempoPorPregunta === '30s' ? 30 : tiempoPorPregunta === '60s' ? 60 : null;
   const [tiempoRestante, setTiempoRestante] = useState<number | null>(tiempoTotal);
@@ -141,7 +144,7 @@ export default function PreguntaTest({
   };
 
   const salir = () => {
-    if (onSalir) onSalir();
+    if (onSalir) salirDeVerdad(onSalir);
     else window.history.back();
   };
 

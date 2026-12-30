@@ -11,6 +11,8 @@ import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Brain, Clock, ListChecks, Shapes, RotateCcw, Ban, Loader2, Hourglass, Crown, Handshake } from 'lucide-react';
 import { api } from '@/lib/api';
+import { quedaPlazo } from '@/lib/fechas';
+import { borrarEnCurso, claveDuelo, guardarEnCurso, HORAS_DUELO, leerEnCurso } from '@/lib/enCurso';
 import { useAuth } from '@/lib/auth';
 import { DueloReto } from '@/app/app/retos/page';
 import PreguntaTest from '@/components/test/PreguntaTest';
@@ -22,16 +24,6 @@ const BG_APP = 'var(--c-bg-retos)';
 const SOMBRA = 'var(--c-sombra)';
 const COLOR_PSICO = 'var(--hx-4f46e5)';
 const COLOR_PSICO_BG = 'var(--hx-e0e7ff)';
-
-function tiempoRestante(fechaFin?: string | null): string {
-  if (!fechaFin) return '';
-  const restante = new Date(fechaFin).getTime() - Date.now();
-  if (restante <= 0) return 'Caducado';
-  const horas = Math.floor(restante / 3_600_000);
-  if (horas < 1) return `Quedan ${Math.max(1, Math.floor(restante / 60_000))} min`;
-  if (horas < 24) return `Quedan ${horas} h`;
-  return `Quedan ${Math.floor(horas / 24)} d`;
-}
 
 const nombreModalidad = (t?: string) => (t ? String(t).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : 'Psicotécnico');
 
@@ -97,13 +89,26 @@ export default function RetoPsicoDetallePage() {
     if (!cargando && !usuario) router.push('/app/login');
   }, [usuario, cargando, router]);
 
+  // ⭐ Lo contestado se guarda en este dispositivo para seguir por la pregunta que tocaba
+  const clave = claveDuelo(usuario?.id, id);
+  const [aMedias, setAMedias] = useState(false);
+  useEffect(() => { setAMedias(!!leerEnCurso(clave)); }, [clave]);
+  const inicioRef = useRef(0);
+  const retomar = () => {
+    const g = leerEnCurso<any>(clave);
+    respuestasRef.current = g?.respuestas ?? [];
+    inicioRef.current = g?.inicio ?? Date.now();
+    setIndice(g?.indice ?? 0);
+    setSeleccionada(null);
+    setTiempoInicioReto(inicioRef.current);
+    inicioPregunta.current = Date.now();
+    avisarInicio();
+  };
+
   useEffect(() => {
-    if (directo && estado === 'jugando' && tiempoInicioReto === 0) {
-      setTiempoInicioReto(Date.now());
-      inicioPregunta.current = Date.now();
-      avisarInicio();
-    }
-  }, [directo, estado, tiempoInicioReto]);
+    if (usuario && directo && estado === 'jugando' && tiempoInicioReto === 0) retomar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usuario, directo, estado, tiempoInicioReto]);
 
   const { data: misRetosPsico = [], isLoading, refetch: refetchRetos } = useQuery({
     queryKey: ['mis-retos-psico'],
@@ -135,6 +140,7 @@ export default function RetoPsicoDetallePage() {
     mutationFn: async (respuestasFinal: { preguntaId: string; respuestaTexto: string | null; tiempoRespuesta: number }[]) =>
       (await api.post(`/psicotecnicos/reto/${id}/completar`, { respuestas: respuestasFinal })).data,
     onSuccess: (data) => {
+      borrarEnCurso(clave);
       setResultadoFinal(data);
       queryClient.invalidateQueries({ queryKey: ['mis-retos-psico'] });
       setEstado('resultado');
@@ -157,13 +163,8 @@ export default function RetoPsicoDetallePage() {
   });
 
   const empezar = () => {
-    respuestasRef.current = [];
-    setIndice(0);
-    setSeleccionada(null);
     setEstado('jugando');
-    setTiempoInicioReto(Date.now());
-    inicioPregunta.current = Date.now();
-    avisarInicio();
+    retomar();
   };
 
   // Callbacks para la pantalla de pregunta de Practicar (PreguntaTest)
@@ -183,9 +184,11 @@ export default function RetoPsicoDetallePage() {
         respuestaTexto: respuestasRef.current[i]?.texto ?? null,
         tiempoRespuesta: respuestasRef.current[i]?.tiempo ?? 0,
       }));
-      completar.mutate(todas, { onError: () => { yaEnviado.current = false; } });
+      // Si falla se vuelve a pedir el duelo: si en realidad ya estaba guardado, sale el resultado
+      completar.mutate(todas, { onError: () => { yaEnviado.current = false; refetchRetos(); } });
       return;
     }
+    guardarEnCurso(clave, { respuestas: respuestasRef.current, indice: indice + 1, inicio: inicioRef.current }, inicioRef.current, HORAS_DUELO);
     setIndice((i) => i + 1);
     setSeleccionada(null);
     inicioPregunta.current = Date.now();
@@ -240,7 +243,7 @@ export default function RetoPsicoDetallePage() {
     const filas = [
       { icono: Shapes, label: 'Modalidad', valor: nombreModalidad(reto.tipo) },
       { icono: ListChecks, label: 'Preguntas', valor: String(total) },
-      ...(!caducado && reto.fechaFin && !yaCompleto ? [{ icono: Clock, label: 'Plazo', valor: tiempoRestante(reto.fechaFin) }] : []),
+      ...(!caducado && reto.fechaFin && !yaCompleto ? [{ icono: Clock, label: 'Plazo', valor: quedaPlazo(reto.fechaFin) }] : []),
     ];
     return (
       <Contenedor>
@@ -255,7 +258,7 @@ export default function RetoPsicoDetallePage() {
           <div style={{ fontSize: 13, color: TEXT_SECONDARY, marginTop: 4 }}>Gana quien acierte más. Si empatáis, el más rápido.</div>
 
           {meRetaron && reto.mensaje && (
-            <div style={{ background: 'var(--hx-f8fafc)', borderRadius: 14, padding: '10px 14px', fontSize: 13, color: TEXT_PRIMARY, lineHeight: 1.5, marginTop: 14, textAlign: 'left' }}>
+            <div style={{ background: 'var(--hx-f8fafc)', borderRadius: 14, padding: '10px 14px', fontSize: 13, color: TEXT_PRIMARY, lineHeight: 1.5, marginTop: 14, textAlign: 'left', overflowWrap: 'anywhere' }}>
               “{reto.mensaje}”
             </div>
           )}
@@ -284,7 +287,7 @@ export default function RetoPsicoDetallePage() {
                 onClick={empezar}
                 style={{ width: '100%', padding: 14, background: 'var(--hxbg-0f172a)', color: 'var(--c-primario-texto)', border: 'none', borderRadius: 14, fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
               >
-                <Brain size={16} /> Empezar duelo
+                <Brain size={16} /> {aMedias ? 'Seguir el duelo' : 'Empezar duelo'}
               </button>
             )}
           </div>
@@ -321,7 +324,7 @@ export default function RetoPsicoDetallePage() {
           dejarEnBlanco={dejarEnBlanco}
           titulo={`Duelo contra ${nombreRival}`}
           color={COLOR_PSICO}
-          avisoSalir="Si sales ahora, podrás volver a entrar mientras no se acabe el plazo, pero el tiempo sigue contando desde que empezaste."
+          avisoSalir="Se guarda lo que llevas y puedes seguir mientras no se acabe el plazo, pero el tiempo sigue contando desde que empezaste."
           onSalir={volver}
           enviando={completar.isPending}
         />

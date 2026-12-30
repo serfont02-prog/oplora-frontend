@@ -7,6 +7,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, X, Clock, Timer, CheckCircle2, XCircle, MinusCircle, ChevronDown, Lightbulb, Grid3x3, Send, Ban, AlertTriangle, BookX } from 'lucide-react';
 import { BG_DASHBOARD as BG_APP, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED } from '@/styles/tokens';
+import { api } from '@/lib/api';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/lib/auth';
+import { borrarEnCurso, claveSimulacro, guardarEnCurso, leerEnCurso, useGuardiaAtras } from '@/lib/enCurso';
 import AvisarError from '@/components/avisos/AvisarError';
 import { BotonSalirTest, ConfirmacionInferior } from '@/components/test/SalirTest';
 
@@ -28,6 +32,10 @@ type Props = {
   fraccionPenalizacion?: string | null;
   notaMinima?: number | string | null;
   aviso: string;
+  /** ⭐ Para guardar el examen a medias. `datos`: lo que hace falta para volver a montarlo (OPLORA). */
+  enCurso?: { ref: string; url: string; datos?: any };
+  /** Empezar de cero descartando lo guardado (OPLORA pide un examen nuevo). */
+  onDescartar?: () => void;
   onVolver: () => void;
   onCorregir: (respuestas: RespuestaSimulacro[], segundosUsados: number) => Promise<any>;
   onSalirFinal: () => void;
@@ -56,7 +64,7 @@ function BotonRedondo({ onClick, label, children }: { onClick: () => void; label
 }
 
 export default function ExamenSimulacro({
-  eyebrow, titulo, subtitulo, preguntas, tiempoMinutos, fraccionPenalizacion, notaMinima, aviso,
+  eyebrow, titulo, subtitulo, preguntas, tiempoMinutos, fraccionPenalizacion, notaMinima, aviso, enCurso, onDescartar,
   onVolver, onCorregir, onSalirFinal, onOtro, textoOtro = 'Hacer otro',
 }: Props) {
   const [fase, setFase] = useState<'intro' | 'examen' | 'resultado'>('intro');
@@ -69,11 +77,59 @@ export default function ExamenSimulacro({
   const [errorCorregir, setErrorCorregir] = useState(false);
   const [resultado, setResultado] = useState<any>(null);
   const enviadoRef = useRef(false);
+  const { usuario } = useAuth();
+  const router = useRouter();
+  const clave = enCurso ? claveSimulacro(usuario?.id) : null;
+  const desdeRef = useRef(Date.now());
+  const [guardado, setGuardado] = useState<any>(null);
+  const [otro, setOtro] = useState<any>(null); // otro simulacro a medias: se pregunta antes de pisarlo
+  const [avisoOtro, setAvisoOtro] = useState(false);
+  const [sinGuardar, setSinGuardar] = useState(false); // almacenamiento lleno o bloqueado
+  useEffect(() => {
+    const g = leerEnCurso<any>(clave);
+    setGuardado(g && g.ref === enCurso?.ref ? g : null);
+    setOtro(g && g.ref !== enCurso?.ref && g.contestadas > 0 ? g : null);
+  }, [clave, enCurso?.ref]);
 
   const limiteSeg = tiempoMinutos ? tiempoMinutos * 60 : null;
   const restantes = limiteSeg !== null ? Math.max(0, limiteSeg - segundos) : null;
   const respondidas = preguntas.filter((p) => typeof respuestas[p.id] === 'number').length;
   const sinResponder = preguntas.length - respondidas;
+
+  // ⭐ El «atrás» del móvil pregunta igual que el botón Salir
+  const salirDeVerdad = useGuardiaAtras(fase === 'examen', () => setConfirmar('salir'));
+
+  // ⭐ Se guarda en cada cambio y cada 5 segundos (por el reloj): al volver sigue donde estaba
+  const guardar = () => {
+    if (!clave || !enCurso || fase !== 'examen' || enviadoRef.current) return;
+    setSinGuardar(!guardarEnCurso(clave, {
+      ref: enCurso.ref, url: enCurso.url, datos: enCurso.datos, oposicionId: usuario?.oposicionActiva?.id,
+      titulo: `${eyebrow} · ${titulo}`, respuestas, indice, segundos, total: preguntas.length, contestadas: respondidas, desde: desdeRef.current,
+    }, desdeRef.current));
+  };
+  useEffect(guardar, [respuestas, indice, fase, Math.floor(segundos / 5)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const seguirGuardado = () => {
+    desdeRef.current = guardado.desde;
+    setRespuestas(guardado.respuestas ?? {});
+    setIndice(Math.min(guardado.indice ?? 0, preguntas.length - 1));
+    setSegundos(guardado.segundos ?? 0);
+    setFase('examen');
+    window.scrollTo({ top: 0 });
+  };
+  const empezarDeCero = () => {
+    borrarEnCurso(clave);
+    setGuardado(null);
+    if (onDescartar) onDescartar();
+    else empezar();
+  };
+  const empezar = () => {
+    if (otro && !avisoOtro) { setAvisoOtro(true); return; }
+    setAvisoOtro(false);
+    desdeRef.current = Date.now();
+    setFase('examen');
+    window.scrollTo({ top: 0 });
+  };
 
   const entregar = async () => {
     if (enviadoRef.current) return;
@@ -84,10 +140,19 @@ export default function ExamenSimulacro({
     try {
       const lista = preguntas.map((p) => ({ preguntaId: p.id, opcionElegida: typeof respuestas[p.id] === 'number' ? (respuestas[p.id] as number) : null }));
       const r = await onCorregir(lista, segundos);
+      borrarEnCurso(clave);
       setResultado(r);
       setFase('resultado');
       window.scrollTo({ top: 0 });
-    } catch {
+    } catch (e: any) {
+      // ⭐ Ya estaba corregido (se perdió la respuesta): se abre el resultado guardado
+      if (e?.response?.data?.motivo === 'ya_entregado') {
+        borrarEnCurso(clave);
+        const r = await api.get(`/test/historial/${usuario?.oposicionActiva?.id}`).catch(() => null);
+        const ultimo = r?.data?.tests?.find((t: any) => String(t.tipoTest).startsWith('simulacro'));
+        router.replace(ultimo ? `/app/entrenamiento/historial/${ultimo.id}` : '/app/entrenamiento/historial');
+        return;
+      }
       setErrorCorregir(true);
       enviadoRef.current = false;
     } finally {
@@ -107,24 +172,25 @@ export default function ExamenSimulacro({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restantes, fase]);
 
-  // Aviso del navegador si se cierra la pestaña a mitad de examen
-  useEffect(() => {
-    if (fase !== 'examen') return;
-    const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
-    window.addEventListener('beforeunload', h);
-    return () => window.removeEventListener('beforeunload', h);
-  }, [fase]);
-
   /* ───────────── PRESENTACIÓN ───────────── */
   if (fase === 'intro') {
     const filas: [string, string][] = [
       ['Preguntas', String(preguntas.length)],
       ['Tiempo', tiempoMinutos ? `${tiempoMinutos} minutos` : 'Sin límite'],
       ['Penalización por error', fraccionPenalizacion ? `Resta ${fraccionPenalizacion}` : 'No resta'],
-      ...(notaMinima != null && notaMinima !== '' ? [['Nota para aprobar', String(notaMinima)] as [string, string]] : []),
+      ...(notaMinima != null && notaMinima !== '' ? [['Nota para aprobar', Number(notaMinima).toLocaleString('es-ES')] as [string, string]] : []),
     ];
     return (
       <div style={{ minHeight: '100vh', background: BG_APP, paddingBottom: 30 }}>
+        <ConfirmacionInferior
+          abierta={avisoOtro}
+          titulo="Tienes otro simulacro a medias"
+          texto={otro ? `${otro.titulo} · ${otro.contestadas} de ${otro.total} contestadas. Si empiezas este, se borrará.` : undefined}
+          textoCancelar="Seguir con aquel"
+          textoConfirmar="Empezar este"
+          onCancelar={() => { setAvisoOtro(false); router.push(otro.url); }}
+          onConfirmar={empezar}
+        />
         <div style={{ maxWidth: 560, margin: '0 auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '4px 4px 0' }}>
             <BotonRedondo onClick={onVolver} label="Volver"><ArrowLeft size={18} color={TEXT_PRIMARY} /></BotonRedondo>
@@ -149,13 +215,30 @@ export default function ExamenSimulacro({
             <span>{aviso}</span>
           </div>
 
+          {guardado && (
+            <button
+              onClick={seguirGuardado}
+              style={{ width: '100%', padding: 14, background: 'var(--hxbg-0f172a)', color: 'var(--c-primario-texto)', border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}
+            >
+              Seguir donde lo dejaste
+              <span style={{ display: 'block', fontSize: 12, fontWeight: 500, marginTop: 2 }}>
+                {guardado.contestadas} de {preguntas.length} contestadas · {limiteSeg !== null ? `quedan ${formatoReloj(Math.max(0, limiteSeg - (guardado.segundos ?? 0)))}` : `llevas ${formatoReloj(guardado.segundos ?? 0)}`}
+              </span>
+            </button>
+          )}
+          {guardado ? (
+            <button onClick={empezarDeCero} style={{ width: '100%', padding: 13, background: 'var(--c-superficie)', color: TEXT_PRIMARY, border: 'none', boxShadow: SOMBRA, borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+              {onDescartar ? 'Descartarlo y hacer uno nuevo' : 'Empezar de cero'}
+            </button>
+          ) : (
           <button
-            onClick={() => { setFase('examen'); window.scrollTo({ top: 0 }); }}
+            onClick={empezar}
             disabled={preguntas.length === 0}
             style={{ width: '100%', padding: 14, background: 'var(--hxbg-0f172a)', color: 'var(--c-primario-texto)', border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer', opacity: preguntas.length === 0 ? 0.5 : 1 }}
           >
             Empezar examen
           </button>
+          )}
         </div>
       </div>
     );
@@ -174,12 +257,18 @@ export default function ExamenSimulacro({
           abierta={!!confirmar}
           titulo={confirmar === 'entregar' ? '¿Entregar el examen?' : '¿Salir del examen?'}
           texto={confirmar === 'entregar'
-            ? (sinResponder > 0 ? `Te quedan ${sinResponder} ${sinResponder === 1 ? 'pregunta' : 'preguntas'} sin responder; contarán como en blanco.` : 'Has respondido todas las preguntas.')
-            : 'No se guardará nada de este intento.'}
+            ? (sinResponder > 0 ? `Te ${sinResponder === 1 ? 'queda 1 pregunta' : `quedan ${sinResponder} preguntas`} sin responder; ${sinResponder === 1 ? 'contará' : 'contarán'} como en blanco.` : 'Has respondido todas las preguntas.')
+            : sinGuardar
+              ? 'Este dispositivo no deja guardar el examen: si sales, perderás lo que llevas.'
+              : 'Se guarda lo que llevas y el reloj se para: puedes seguir cuando quieras desde Practicar.'}
           textoConfirmar={confirmar === 'entregar' ? 'Entregar' : 'Salir'}
           peligro={confirmar !== 'entregar'}
           onCancelar={() => setConfirmar(null)}
-          onConfirmar={() => (confirmar === 'entregar' ? entregar() : onVolver())}
+          onConfirmar={() => {
+            if (confirmar === 'entregar') { entregar(); return; }
+            guardar();
+            salirDeVerdad(onVolver);
+          }}
         />
         {/* Barra superior fija */}
         <div style={{ position: 'sticky', top: 0, zIndex: 20, background: BG_APP, padding: '12px 1.25rem 10px' }}>
@@ -190,8 +279,7 @@ export default function ExamenSimulacro({
                 onClick={() => setVerMapa((v) => !v)}
                 style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', padding: 0, minWidth: 0 }}
               >
-                <span style={{ fontSize: 13, fontWeight: 700, color: TEXT_PRIMARY }}>{indice + 1} / {preguntas.length}</span>
-                <span style={{ fontSize: 11, color: TEXT_MUTED }}>· {respondidas} respondidas</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: TEXT_PRIMARY, whiteSpace: 'nowrap' }}>{indice + 1} / {preguntas.length}</span>
                 <Grid3x3 size={14} color={TEXT_MUTED} />
               </button>
               <span style={{
@@ -253,6 +341,7 @@ export default function ExamenSimulacro({
               <div style={{ background: 'var(--c-superficie)', borderRadius: 18, padding: 18, boxShadow: SOMBRA, marginBottom: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
                   <span style={{ fontSize: 11, fontWeight: 700, color: TEXT_MUTED }}>Pregunta {indice + 1}</span>
+                  <span style={{ fontSize: 11, color: TEXT_MUTED }}>· {respondidas} {respondidas === 1 ? 'respondida' : 'respondidas'}</span>
                   {p.anulada && (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 700, color: 'var(--hx-475569)', background: 'var(--hx-f1f5f9)', borderRadius: 999, padding: '2px 8px' }}>
                       <Ban size={11} /> Anulada por el tribunal · no puntúa
@@ -309,7 +398,7 @@ export default function ExamenSimulacro({
               </button>
             ) : (
               <button onClick={() => setConfirmar('entregar')} style={{ flex: 1, padding: 13, background: COLOR_SIMULACRO, color: 'white', border: 'none', borderRadius: 12, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-                Entregar examen
+                Entregar
               </button>
             )}
           </div>
@@ -515,9 +604,8 @@ function AvisoPregunta({ Icono, color, fondo, texto }: { Icono: any; color: stri
 
 /** Pantalla cuando no se puede cargar el simulacro (plan sin simulacros, sin preguntas, error). */
 export function SimulacroNoDisponible({ error, onVolver, onPlanes }: { error: any; onVolver: () => void; onPlanes: () => void }) {
-  let bloqueado = false;
-  try { bloqueado = ['simulacro_bloqueado', 'requiere_suscripcion'].includes(JSON.parse(error?.response?.data?.message ?? '{}')?.motivo); } catch { /* mensaje normal */ }
-  const mensaje = typeof error?.response?.data?.message === 'string' && !bloqueado && !error.response.data.message.startsWith('{')
+  const bloqueado = ['simulacro_bloqueado', 'requiere_suscripcion'].includes(error?.response?.data?.motivo);
+  const mensaje = typeof error?.response?.data?.message === 'string' && !bloqueado
     ? error.response.data.message
     : null;
   return (
@@ -527,18 +615,18 @@ export function SimulacroNoDisponible({ error, onVolver, onPlanes }: { error: an
           <Timer size={24} color={COLOR_SIMULACRO} />
         </div>
         <div style={{ fontSize: 15, fontWeight: 700, color: TEXT_PRIMARY, marginBottom: 6 }}>
-          {bloqueado ? 'Los simulacros son de los planes de pago' : 'No se ha podido preparar el simulacro'}
+          {bloqueado ? 'Los simulacros están incluidos en OPLORA' : 'No se ha podido preparar el simulacro'}
         </div>
         <div style={{ fontSize: 13, color: TEXT_SECONDARY, marginBottom: 18, lineHeight: 1.5 }}>
           {bloqueado
-            ? 'Mejora tu plan para hacer exámenes con tiempo y corrección como el día del examen.'
+            ? 'Hazte de OPLORA para hacer exámenes con tiempo y corrección como el día del examen.'
             : mensaje ?? 'Inténtalo de nuevo en unos minutos.'}
         </div>
         <button
           onClick={bloqueado ? onPlanes : onVolver}
           style={{ width: '100%', padding: 12, background: 'var(--hxbg-0f172a)', color: 'var(--c-primario-texto)', border: 'none', borderRadius: 12, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
         >
-          {bloqueado ? 'Ver planes' : 'Volver'}
+          {bloqueado ? 'Ver OPLORA' : 'Volver'}
         </button>
         {bloqueado && (
           <button onClick={onVolver} style={{ width: '100%', padding: 10, background: 'none', border: 'none', color: TEXT_SECONDARY, fontSize: 13, fontWeight: 600, cursor: 'pointer', marginTop: 4 }}>

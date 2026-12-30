@@ -142,7 +142,7 @@ textarea {
   --c-borde: #EEF0F3;
   --c-pista: #E9EAEC;             /* fondo de barras de progreso */
   --c-chevron: #C4C9D2;
-  --c-icono-inactivo: #D1D5DB;
+  --c-icono-inactivo: #6B7280;
   --c-sombra: 0 6px 18px rgba(15, 23, 42, 0.08);
 
   --c-texto: #111827;
@@ -359,7 +359,7 @@ html[data-tema='oscuro'] {
   --c-borde: #26324A;
   --c-pista: #26324A;
   --c-chevron: #4B5772;
-  --c-icono-inactivo: #4B5772;
+  --c-icono-inactivo: #8E9AB5;
   --c-sombra: 0 6px 18px rgba(0, 0, 0, 0.35);
 
   --c-texto: #E8ECF3;

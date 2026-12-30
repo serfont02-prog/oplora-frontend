@@ -15,13 +15,12 @@ import { Share2, ChevronDown, ChevronRight, X, CheckCircle2, XCircle, MinusCircl
 import { FooterNavegacion } from '@/components/ui/FooterNavegacion';
 import { PuntosGanadosCard } from '@/components/gamificacion/PuntosGanadosCard';
 import { BG_DASHBOARD as BG_APP, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, COLOR_FC, COLOR_FC_BG } from '@/styles/tokens';
-import AvisarError from '@/components/avisos/AvisarError';
+import RevisionRespuestas from '@/components/test/RevisionRespuestas';
 import ErrorCarga from '@/components/ui/ErrorCarga';
 import CargaEsqueleto from '@/components/marca/CargaEsqueleto';
 
 const SOMBRA = 'var(--c-sombra)';
 const COLOR_TEST = 'var(--hx-4d7c0f)';
-const LETRAS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 /** "1/3" → 0.333…, "0,25" → 0.25, vacío → 0 */
 function parseFraccion(f: any): number {
@@ -35,7 +34,6 @@ function parseFraccion(f: any): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-const limpiar = (op?: string) => (op ?? '').replace(/^[a-fA-F]\)\s*/, '');
 
 export default function ResultadoTestPage() {
   const router = useRouter();
@@ -46,8 +44,6 @@ export default function ResultadoTestPage() {
   const modo = searchParams.get('modo');
   const ajustes = searchParams.get('ajustes'); // los del test que se acaba de hacer
 
-  const [abierta, setAbierta] = useState<number | null>(null);
-  const [filtro, setFiltro] = useState<'todas' | 'falladas' | 'blanco'>('todas');
   const [toast, setToast] = useState<string | null>(null);
 
   const mostrarToast = (mensaje: string) => {
@@ -57,7 +53,7 @@ export default function ResultadoTestPage() {
 
   const { data: resultado, isLoading, isError, refetch } = useQuery({
     queryKey: ['ultimo-resultado'],
-    queryFn: async () => (await api.get('/test/ultimo-resultado')).data,
+    queryFn: async () => (await api.get('/test/ultimo-resultado')).data || null, // sin resultados llega vacío, no null
     enabled: !!usuario,
   });
 
@@ -82,9 +78,6 @@ export default function ResultadoTestPage() {
   });
 
   const detalle: any[] = resultado?.detallePreguntas ?? [];
-  const visibles = useMemo(() => detalle
-    .map((d, i) => ({ d, i }))
-    .filter(({ d }) => filtro === 'todas' || (filtro === 'falladas' ? !d.correcta && !d.enBlanco : !!d.enBlanco)), [detalle, filtro]);
 
   const compartir = async () => {
     const texto = `Acabo de hacer un test en OPLORA: ${resultado?.porcentaje}% de aciertos (${resultado?.correctas}/${resultado?.totalPreguntas}). ¡A por la plaza!`;
@@ -190,7 +183,7 @@ export default function ResultadoTestPage() {
           ))}
         </div>
 
-        <PuntosGanadosCard gamificacion={resultado.gamificacion} porcentaje={resultado.porcentaje} />
+        <PuntosGanadosCard id={resultado.id} gamificacion={resultado.gamificacion} porcentaje={resultado.porcentaje} />
 
         {/* Seguir practicando */}
         {(puedeRepasar || (modo === 'repaso' && fcPendientes.length > 0)) && (
@@ -257,74 +250,14 @@ export default function ResultadoTestPage() {
                 </div>
               ))}
               {resultado.totalTestsRealizados > 0 && (
-                <div style={{ fontSize: 11, color: TEXT_MUTED }}>Según tus últimos {resultado.totalTestsRealizados} tests</div>
+                <div style={{ fontSize: 11, color: TEXT_MUTED }}>{resultado.totalTestsRealizados === 1 ? 'Con tu primer test' : `Según tus últimos ${resultado.totalTestsRealizados} tests`}</div>
               )}
             </div>
           </section>
         )}
 
         {/* Revisión */}
-        {detalle.length > 0 && (
-          <section>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, padding: '0 4px', gap: 8 }}>
-              <span style={{ fontSize: 13, fontWeight: 600, color: TEXT_SECONDARY }}>Revisa tus respuestas</span>
-              <div style={{ display: 'flex', background: 'color-mix(in srgb, var(--c-superficie) 70%, transparent)', borderRadius: 999, padding: 3, gap: 2 }}>
-                {([['todas', 'Todas'], ['falladas', 'Fallos'], ['blanco', 'En blanco']] as const).map(([k, l]) => (
-                  <button key={k} onClick={() => setFiltro(k)} style={{ border: 'none', borderRadius: 999, padding: '5px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer', background: filtro === k ? 'var(--hxbg-0f172a)' : 'transparent', color: filtro === k ? 'var(--c-primario-texto)' : TEXT_SECONDARY }}>
-                    {l}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div style={{ background: 'var(--c-superficie)', borderRadius: 18, boxShadow: SOMBRA, overflow: 'hidden' }}>
-              {visibles.length === 0 && <div style={{ padding: 16, fontSize: 13, color: TEXT_MUTED }}>No hay preguntas en este filtro.</div>}
-              {visibles.map(({ d, i }, k) => {
-                const Icono = d.enBlanco ? MinusCircle : d.correcta ? CheckCircle2 : XCircle;
-                const colorEst = d.enBlanco ? 'var(--hx-94a3b8)' : d.correcta ? 'var(--hx-16a34a)' : 'var(--hx-dc2626)';
-                const esta = abierta === i;
-                return (
-                  <div key={i} style={{ borderBottom: k < visibles.length - 1 ? '1px solid var(--hx-eef0f3)' : 'none' }}>
-                    <button
-                      onClick={() => setAbierta(esta ? null : i)}
-                      style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}
-                    >
-                      <Icono size={18} color={colorEst} style={{ flexShrink: 0 }} />
-                      <span style={{ fontSize: 12, fontWeight: 700, color: TEXT_MUTED, flexShrink: 0 }}>{i + 1}</span>
-                      <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: TEXT_PRIMARY, lineHeight: 1.4, ...(esta ? {} : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const }) }}>
-                        {d.enunciado}
-                      </span>
-                      <ChevronDown size={15} color="var(--hx-c4c9d2)" style={{ flexShrink: 0, transform: esta ? 'rotate(180deg)' : 'none' }} />
-                    </button>
-                    {esta && (
-                      <div style={{ padding: '0 14px 14px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                        {Array.isArray(d.opciones) && d.opciones.map((op: string, j: number) => {
-                          const esCorrecta = j === d.indiceCorrecta;
-                          const esTuya = j === d.indiceSeleccionada;
-                          return (
-                            <div key={j} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 11px', borderRadius: 10, fontSize: 13, color: TEXT_PRIMARY, background: esCorrecta ? 'var(--hx-f0fdf4)' : esTuya ? 'var(--hx-fef2f2)' : 'var(--hx-f8f9fa)' }}>
-                              <span style={{ fontSize: 11, fontWeight: 800, color: esCorrecta ? 'var(--hx-16a34a)' : esTuya ? 'var(--hx-dc2626)' : TEXT_MUTED }}>{LETRAS[j] ?? j + 1}</span>
-                              <span style={{ flex: 1, lineHeight: 1.4 }}>{limpiar(op)}</span>
-                              {esCorrecta && <CheckCircle2 size={15} color="var(--hx-16a34a)" />}
-                              {esTuya && !esCorrecta && <XCircle size={15} color="var(--hx-dc2626)" />}
-                            </div>
-                          );
-                        })}
-                        {d.enBlanco && <div style={{ fontSize: 12, color: TEXT_MUTED }}>La dejaste en blanco.</div>}
-                        {d.explicacion && (
-                          <div style={{ display: 'flex', gap: 8, fontSize: 12, color: TEXT_SECONDARY, lineHeight: 1.5, background: 'var(--hx-f8f9fa)', borderRadius: 10, padding: '9px 11px', marginTop: 2 }}>
-                            <Lightbulb size={14} color={COLOR_TEST} style={{ flexShrink: 0, marginTop: 2 }} />
-                            <span>{d.explicacion}</span>
-                          </div>
-                        )}
-                        <AvisarError tipo="pregunta" id={d.preguntaId} />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
+        {detalle.length > 0 && <RevisionRespuestas detalle={detalle} />}
 
         {/* Acciones */}
         {modo === 'primer_reto' ? (
@@ -366,6 +299,12 @@ export default function ResultadoTestPage() {
                 <LogOut size={15} /> Salir
               </button>
             </div>
+            <button
+              onClick={() => router.push('/app/entrenamiento/historial')}
+              style={{ width: '100%', padding: 10, background: 'none', border: 'none', fontSize: 13, fontWeight: 600, color: TEXT_SECONDARY, cursor: 'pointer' }}
+            >
+              Ver todos mis tests
+            </button>
           </div>
         )}
       </div>

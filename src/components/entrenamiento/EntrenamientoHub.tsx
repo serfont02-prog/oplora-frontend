@@ -12,10 +12,11 @@ import BannerAcceso from '@/components/ui/BannerAcceso';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { ClipboardCheck, Layers, Brain, Timer, Target, ChevronRight, Lock } from 'lucide-react';
+import { ClipboardCheck, History, Layers, Brain, Timer, Target, ChevronRight, Lock } from 'lucide-react';
 import { api } from '@/lib/api';
 import WidgetProgresoGlobal from '@/components/widgets/WidgetProgreso';
 import ModalHacerTest from './ModalHacerTest';
+import TestAMedias from '@/components/test/TestAMedias';
 import { AvatarPerfil } from '@/components/AvatarUsuarioPerfil';
 
 import { TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, COLOR_FC, COLOR_FC_BG, COLOR_PSICO, COLOR_PSICO_BG } from '@/styles/tokens';
@@ -49,6 +50,9 @@ export default function EntrenamientoHub({ usuario, oposicion, convocatoria, lim
       <div style={{ maxWidth: '560px', margin: '0 auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '18px' }}>
 
         <HeroEntrenamiento oposicion={oposicion} usuario={usuario} router={router} />
+
+        {/* ⭐ Lo que se dejó sin terminar */}
+        <TestAMedias />
 
         {oposicion?.id && (
           <WidgetProgresoGlobal ubicacion="entrenamiento_progreso" oposicionId={oposicion.id} convocatoriaId={convocatoria?.id} />
@@ -242,6 +246,12 @@ function MasFormasDePracticar({ oposicion, convocatoria, limites, router }: any)
       etiqueta: completo ? undefined : 'OPLORA',
       onClick: () => (completo ? router.push('/app/entrenamiento/psicotecnicos') : pedirSuscripcion()),
     }] : []),
+    {
+      // ⭐ Tests y simulacros terminados, para volver a repasarlos
+      clave: 'hechos', titulo: 'Tests hechos', Icon: History, color: 'var(--hx-64748b)', bg: 'var(--hx-f1f5f9)',
+      descripcion: 'Vuelve a ver tus respuestas y las soluciones',
+      onClick: () => router.push('/app/entrenamiento/historial'),
+    },
   ];
 
   return (

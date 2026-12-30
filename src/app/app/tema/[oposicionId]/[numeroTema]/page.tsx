@@ -10,6 +10,7 @@ import { useAuth } from '@/lib/auth';
 import { elegirConvocatoria } from '@/lib/convocatoria';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { conMayuscula } from '@/lib/fechas';
 import {
   ArrowLeft, ChevronLeft, ChevronRight, BookOpen, FileText, Upload, Lock, CalendarDays, CalendarCheck,
   NotebookPen, BarChart3, Library, ClipboardCheck, Layers, CheckCircle2, Scale, X, Target, Flame, Clock,
@@ -33,10 +34,11 @@ const TZ = 'Europe/Madrid';
 /** "YYYY-MM-DD" de una fecha en Madrid (antes se usaba toISOString, que es UTC y fallaba de noche) */
 const ymdMadrid = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 const sumarDias = (dias: number) => { const d = new Date(); d.setDate(d.getDate() + dias); return ymdMadrid(d); };
+// ⭐ Solo la primera letra en mayúscula (con capitalize salía «Viernes, 1 De Enero»)
 const fechaLarga = (ymdOIso: string) => {
   const ymd = ymdOIso.slice(0, 10);
   const [y, m, d] = ymd.split('-').map(Number);
-  return new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d, 12)));
+  return conMayuscula(new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d, 12))));
 };
 
 const fechaCorta = (ymd: string) => {
@@ -171,6 +173,7 @@ export default function TemaPage() {
   const [notaTexto, setNotaTexto] = useState('');
   const [estadoNota, setEstadoNota] = useState<'' | 'guardando' | 'guardado' | 'error'>('');
   const notaTimeoutRef = useRef<any>(null);
+  const notaPendiente = useRef<{ temaId: string; texto: string } | null>(null);
   const [fechaElegida, setFechaElegida] = useState('');
   const [mostrarCalendario, setMostrarCalendario] = useState(false);
   const [repasoProgramado, setRepasoProgramado] = useState<string | null>(null); // "YYYY-MM-DD"
@@ -297,7 +300,7 @@ export default function TemaPage() {
   // ⭐ Al cambiar de tema se reinician las notas y el repaso. Antes, si el tema nuevo no tenía
   // nota, se quedaba el texto del anterior (y al escribir se guardaba en el tema nuevo).
   useEffect(() => {
-    clearTimeout(notaTimeoutRef.current);
+    enviarNotaPendiente();
     setNotaTexto(nota?.contenido ?? '');
     setRepasoProgramado(nota?.fechaRepaso ? String(nota.fechaRepaso).slice(0, 10) : null);
     setEstadoNota('');
@@ -337,13 +340,39 @@ export default function TemaPage() {
     }
   };
 
+  // ⭐ Si se recarga o se cierra antes de que se guarde sola, se envía en ese momento
+  function enviarNotaPendiente() {
+    clearTimeout(notaTimeoutRef.current);
+    const n = notaPendiente.current;
+    if (!n) return;
+    notaPendiente.current = null;
+    const token = localStorage.getItem('token');
+    fetch(`${api.defaults.baseURL}/normativa/nota-tema/${n.temaId}`, {
+      method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ contenido: n.texto }),
+    }).catch(() => { /* sin conexión */ });
+  }
+  useEffect(() => {
+    const alOcultar = () => { if (document.visibilityState === 'hidden') enviarNotaPendiente(); };
+    window.addEventListener('pagehide', enviarNotaPendiente);
+    document.addEventListener('visibilitychange', alOcultar);
+    return () => {
+      window.removeEventListener('pagehide', enviarNotaPendiente);
+      document.removeEventListener('visibilitychange', alOcultar);
+      enviarNotaPendiente();
+    };
+  }, []);
+
   const handleNotaChange = (texto: string) => {
     setNotaTexto(texto);
     setEstadoNota('');
     clearTimeout(notaTimeoutRef.current);
     const temaId = tema?.id;
+    notaPendiente.current = temaId ? { temaId, texto } : null;
     notaTimeoutRef.current = setTimeout(async () => {
       if (!temaId) return;
+      notaPendiente.current = null;
       setEstadoNota('guardando');
       try {
         await api.post(`/normativa/nota-tema/${temaId}`, { contenido: texto });
@@ -690,10 +719,10 @@ export default function TemaPage() {
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 11, color: TEXT_MUTED }}>{repasoHoy ? 'Repaso pendiente' : 'Próximo repaso'}</div>
-                      <div style={{ fontSize: 14, fontWeight: 700, color: TEXT_PRIMARY, textTransform: 'capitalize' }}>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: TEXT_PRIMARY }}>
                         {repasoProgramado === hoy ? 'Hoy' : fechaLarga(repasoProgramado)}
                       </div>
-                      <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 1 }}>Ese día te avisaremos y aparecerá en Inicio</div>
+                      <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 1 }}>{repasoHoy ? 'Está también en Inicio hasta que lo marques como hecho' : 'Ese día te avisaremos y aparecerá en Inicio'}</div>
                     </div>
                     <button
                       onClick={() => guardarRepaso(null)}
@@ -745,7 +774,7 @@ export default function TemaPage() {
                       />
                     )}
                     {fechaElegida && (
-                      <div style={{ fontSize: 12, color: TEXT_SECONDARY, marginBottom: 10, textTransform: 'capitalize' }}>{fechaLarga(fechaElegida)}</div>
+                      <div style={{ fontSize: 12, color: TEXT_SECONDARY, marginBottom: 10 }}>{fechaLarga(fechaElegida)}</div>
                     )}
                     <button
                       onClick={() => fechaElegida && guardarRepaso(fechaElegida)}
@@ -809,14 +838,14 @@ export default function TemaPage() {
               <Caja>
                 <FilaLista
                   ultima={false} Icon={ClipboardCheck} color={COLOR_TEST} bg="var(--hx-f3fae9)"
-                  titulo={`${progresoTest?.total ?? 0} preguntas respondidas`}
-                  sub={`${progresoTest?.correctas ?? 0} correctas · ${progresoTest?.falladas ?? 0} falladas`}
+                  titulo={`${progresoTest?.total ?? 0} ${progresoTest?.total === 1 ? 'pregunta respondida' : 'preguntas respondidas'}`}
+                  sub={`${progresoTest?.correctas ?? 0} ${progresoTest?.correctas === 1 ? 'correcta' : 'correctas'} · ${progresoTest?.falladas ?? 0} ${progresoTest?.falladas === 1 ? 'fallada' : 'falladas'}`}
                   derecha={<span />}
                 />
                 <FilaLista
                   ultima={false} Icon={Layers} color={COLOR_FC} bg={COLOR_FC_BG}
                   titulo={`${statsFC?.dominadas ?? 0} de ${totalFC} flashcards dominadas`}
-                  sub={`${statsFC?.dudosas ?? 0} dudosas · ${statsFC?.noDominadas ?? 0} falladas · ${statsFC?.sinVer ?? 0} sin ver`}
+                  sub={`${statsFC?.dudosas ?? 0} ${statsFC?.dudosas === 1 ? 'dudosa' : 'dudosas'} · ${statsFC?.noDominadas ?? 0} ${statsFC?.noDominadas === 1 ? 'fallada' : 'falladas'} · ${statsFC?.sinVer ?? 0} sin ver`}
                   derecha={<span />}
                 />
                 <FilaLista

@@ -7,6 +7,8 @@ import { BookOpen, ClipboardList, Database, Home, Sparkles, Target, Lock } from 
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { elegirConvocatoria } from '@/lib/convocatoria';
+import { ConfirmacionInferior } from '@/components/test/SalirTest';
+import { borrarEnCurso, claveTest, guardarEnCurso, leerEnCurso, testValido } from '@/lib/enCurso';
 import { nPreguntas, cuandoToca } from '@/lib/repaso';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
@@ -28,6 +30,8 @@ type Pregunta = {
   temaId?: string;
   articuloId?: string;
 };
+
+const sinSeguir = (q: string) => { const sp = new URLSearchParams(q); sp.delete('seguir'); return sp.toString(); };
 
 export default function TestPage({ params }: TestPageProps) {
   const router = useRouter();
@@ -69,19 +73,56 @@ export default function TestPage({ params }: TestPageProps) {
     respuestasRef.current = respuestas;
   }, [respuestas]);
 
-    const [inicio] = useState(() => Date.now());
+  // ⭐ Test a medias: `seguir=1` retoma el guardado (lo pone «Seguir» y también esta pantalla al
+  // empezar, para que recargar no lo pierda). undefined = aún no se ha mirado.
+  const clave = claveTest(usuario?.id);
+  const quiereSeguir = searchParams.get('seguir') === '1';
+  const [retomado, setRetomado] = useState<any | null | undefined>(undefined);
+  const [inicio, setInicio] = useState(() => Date.now()); // con el tiempo de antes ya descontado
+  const empezadoRef = useRef(Date.now()); // cuándo se generó (caducidad)
+  const terminadoRef = useRef(false);
+  const [sinGuardar, setSinGuardar] = useState(false); // almacenamiento lleno o bloqueado
+  const [otroAMedias, setOtroAMedias] = useState<any | null>(null); // hay uno empezado: se pregunta antes de pisarlo
+  useEffect(() => {
+    if (!clave || retomado !== undefined) return;
+    const guardado = leerEnCurso<any>(clave);
+    const valido = testValido(guardado) && guardado.oposicionId === oposicionId ? guardado : null;
+    if (!quiereSeguir && valido && valido.respuestas.length > 0) {
+      setOtroAMedias(valido);
+      return;
+    }
+    const g = quiereSeguir ? valido : null;
+    if (quiereSeguir && !g) {
+      if (guardado && !testValido(guardado)) borrarEnCurso(clave);
+      // Ya se terminó (o caducó): no se genera otro sin querer
+      router.replace('/app/entrenamiento');
+      return;
+    }
+    if (g) {
+      empezadoRef.current = g.desde;
+      setInicio(Date.now() - (g.segundos ?? 0) * 1000);
+      setRespuestas(g.respuestas);
+      respuestasRef.current = g.respuestas;
+      setPreguntaActual(g.actual);
+      setSeleccionada(g.seleccionada ?? null);
+      setRespondida(!!g.respondida);
+      bloqueadoRef.current = !!g.respondida;
+    }
+    setRetomado(g);
+  }, [clave, quiereSeguir, retomado, oposicionId, router]);
+
   const [guardando, setGuardando] = useState(false);
   // ⭐ Si hoy no toca repasar nada, cuándo toca lo próximo
   const [proximoRepaso, setProximoRepaso] = useState<{ dia: string; preguntas: number } | null>(null);
 
-  const { data: preguntas = [], isLoading, error: errorGenerar } = useQuery<Pregunta[]>({
+  const { data: preguntasNuevas = [], isLoading, error: errorGenerar } = useQuery<Pregunta[]>({
   queryKey: ['test', oposicionId, modo, numPreguntas, nivel, temasParam, temaIdParam, versionLeyId],
   queryFn: async () => {
     if (modo === 'repaso') {
       const res = await api.post('/test/repaso-inteligente', {
         oposicionId,
         numPreguntas,
-      });
+      }, { sinHojaSuscripcion: true } as any);
       setProximoRepaso(res.data?.proxima ? { dia: res.data.proxima, preguntas: res.data.preguntasProxima ?? 1 } : null);
       return res.data?.preguntas ?? [];
     }
@@ -95,7 +136,7 @@ export default function TestPage({ params }: TestPageProps) {
     }, { sinHojaSuscripcion: true } as any);
     return res.data;
   },
-  enabled: !!usuario,
+  enabled: !!usuario && retomado === null,
   // ⭐ Generar un test crea una sesión en el servidor: no se puede volver a pedir
   // por sí solo (antes, al volver a la app desde otra, llegaban preguntas nuevas
   // a mitad del test). Al salir de la pantalla se descarta (gcTime 0).
@@ -105,6 +146,8 @@ export default function TestPage({ params }: TestPageProps) {
   refetchOnReconnect: false,
   retry: false,
   });
+
+  const preguntas: Pregunta[] = retomado?.preguntas ?? preguntasNuevas;
 
   // ⭐ movida aquí arriba antes de cualquier return
   const { data: convocatoria } = useQuery({
@@ -216,21 +259,30 @@ export default function TestPage({ params }: TestPageProps) {
         sesionId: (preguntas[0] as any)?.sesionId,
       });
 
-      queryClient.invalidateQueries({ queryKey: ['limites', usuario?.id] });
-      // ⭐ Sin esto la pantalla de resultado podía mostrar primero el test anterior.
-      queryClient.invalidateQueries({ queryKey: ['ultimo-resultado'] });
-      queryClient.invalidateQueries({ queryKey: ['repaso-estado'] });
-
-      // ⭐ Con los ajustes de este test, para poder hacer otro igual desde el resultado
-      const ajustes = modo === 'repaso' || modo === 'primer_reto' ? '' : `&ajustes=${encodeURIComponent(searchParams.toString())}`;
-      router.replace(`/app/test/${oposicionId}/resultado?modo=${modo}${ajustes}`);
-    } catch (error) {
+      irAlResultado();
+    } catch (error: any) {
+      // ⭐ Ya estaba guardado (se perdió la respuesta, o se terminó en otra pestaña): se enseña el
+      // resultado. Antes «Reintentar» fallaba siempre y no había forma de salir de ahí.
+      if (error?.response?.data?.motivo === 'ya_entregado') { irAlResultado(); return; }
       // ⭐ Si falla el guardado no dejamos al usuario atascado en la pantalla de carga
       console.error('Error al guardar el resultado del test', error);
       setErrorGuardado(true);
       setGuardando(false);
       finalizandoRef.current = false;
     }
+  };
+
+  const irAlResultado = () => {
+      terminadoRef.current = true;
+      borrarEnCurso(clave);
+      queryClient.invalidateQueries({ queryKey: ['limites', usuario?.id] });
+      // ⭐ Sin esto la pantalla de resultado podía mostrar primero el test anterior.
+      queryClient.invalidateQueries({ queryKey: ['ultimo-resultado'] });
+      queryClient.invalidateQueries({ queryKey: ['repaso-estado'] });
+
+      // ⭐ Con los ajustes de este test, para poder hacer otro igual desde el resultado
+      const ajustes = modo === 'repaso' || modo === 'primer_reto' ? '' : `&ajustes=${encodeURIComponent(sinSeguir(searchParams.toString()))}`;
+      router.replace(`/app/test/${oposicionId}/resultado?modo=${modo}${ajustes}`);
   };
 
   
@@ -270,8 +322,46 @@ export default function TestPage({ params }: TestPageProps) {
     else router.push('/app/entrenamiento');
   };
 
+  // Guardar lo que lleva en cada cambio
+  useEffect(() => {
+    if (!clave || !preguntas.length || terminadoRef.current) return;
+    // Sin explicaciones la respuesta se apunta un instante antes de pasar: se guarda ya en la siguiente
+    const hecha = respuestas.length > preguntaActual && !respondida;
+    const ultima = preguntaActual + 1 >= preguntas.length;
+    const sp = new URLSearchParams(searchParams.toString());
+    sp.set('seguir', '1');
+    const guardado = guardarEnCurso(clave, {
+      oposicionId, titulo, url: `/app/test/${oposicionId}?${sp.toString()}`, desde: empezadoRef.current,
+      preguntas, respuestas, total: preguntas.length, contestadas: respuestas.length,
+      actual: hecha && !ultima ? preguntaActual + 1 : preguntaActual,
+      seleccionada: hecha && !ultima ? null : seleccionada,
+      respondida: respondida || (hecha && ultima),
+      segundos: Math.round((Date.now() - inicio) / 1000),
+    }, empezadoRef.current);
+    setSinGuardar(!guardado);
+    if (!quiereSeguir) window.history.replaceState(window.history.state, '', `${window.location.pathname}?${sp.toString()}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clave, preguntas, respuestas, preguntaActual, respondida, seleccionada]);
+
   // ⭐ returns condicionales AL FINAL, después de todas las funciones
-  if (isLoading || !usuario) return <CargandoTest total={numPreguntas} texto={modo === 'repaso' ? 'Buscando lo que toca repasar…' : 'Preparando test…'} />;
+  // ⭐ Ya hay un test empezado: antes se borraba sin avisar al abrir otro
+  if (otroAMedias) {
+    return (
+      <main style={{ minHeight: '100vh', background: 'var(--c-bg-dashboard)' }}>
+        <ConfirmacionInferior
+          abierta
+          titulo="Tienes un test a medias"
+          texto={`${otroAMedias.titulo} · ${otroAMedias.contestadas} de ${otroAMedias.total} contestadas. Si empiezas otro, se borrará lo que llevas.`}
+          textoCancelar="Seguir con él"
+          textoConfirmar="Empezar otro"
+          onCancelar={() => { const url = otroAMedias.url; setOtroAMedias(null); router.replace(url); }}
+          onConfirmar={() => { borrarEnCurso(clave); setOtroAMedias(null); setRetomado(null); }}
+        />
+      </main>
+    );
+  }
+
+  if (isLoading || !usuario || retomado === undefined) return <CargandoTest total={numPreguntas} texto={modo === 'repaso' ? 'Buscando lo que toca repasar…' : 'Preparando test…'} />;
 
   // ⭐ Antes, si el servidor rechazaba el test (límite del plan, etc.) se mostraba
   // "Aún no hay preguntas", como si faltara el banco.
@@ -279,8 +369,10 @@ export default function TestPage({ params }: TestPageProps) {
     let motivo: string | undefined;
     let textoError: string | undefined;
     try {
-      const m = (errorGenerar as any)?.response?.data?.message;
-      if (typeof m === 'string' && m.startsWith('{')) motivo = JSON.parse(m)?.motivo;
+      const datos = (errorGenerar as any)?.response?.data;
+      const m = datos?.message;
+      if (datos?.motivo) motivo = datos.motivo;
+      else if (typeof m === 'string' && m.startsWith('{')) motivo = JSON.parse(m)?.motivo;
       else if (typeof m === 'string') textoError = m;
     } catch { /* sin detalle */ }
     const esLimite = !!motivo && motivo !== 'simulacro_bloqueado';
@@ -426,6 +518,7 @@ export default function TestPage({ params }: TestPageProps) {
           dejarEnBlanco={dejarEnBlanco}
           titulo={titulo}
           avisarErrores
+          avisoSalir={sinGuardar && respuestas.length ? 'Este dispositivo no deja guardar el test: si sales, perderás lo que llevas.' : respuestas.length ? 'Se guarda lo que llevas: puedes seguir cuando quieras desde Practicar.' : 'Aún no has contestado ninguna pregunta.'}
           onSalir={salirDelTest}
         />
       )}

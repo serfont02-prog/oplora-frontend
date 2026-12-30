@@ -208,8 +208,8 @@ export default function RepasarPage() {
     );
   }
 
-  const sabidas = resultados.filter(r => r.calificacion >= 4).length;
-  const bien = resultados.filter(r => r.calificacion === 3).length;
+  const sabidas = resultados.filter(r => r.calificacion >= 5).length;
+  const bien = resultados.filter(r => r.calificacion === 3 || r.calificacion === 4).length; // 4: verdadero o falso acertado
   const dificil = resultados.filter(r => r.calificacion === 2).length;
   const falladas = resultados.filter(r => r.calificacion < 2).length;
 

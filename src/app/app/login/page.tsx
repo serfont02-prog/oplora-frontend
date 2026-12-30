@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Mail, Lock } from 'lucide-react';
-import { useAuth } from '@/lib/auth';
+import { useAuth, rutaInicial } from '@/lib/auth';
 import { PantallaAuth, CampoAuth, BotonAuth, AvisoAuth, EnlaceAuth, COLOR_ENLACE } from '@/components/auth/PantallaAuth';
 
 export default function LoginPage() {
@@ -32,7 +32,7 @@ export default function LoginPage() {
   // directamente en vez de pedir otra vez la contraseña.
   useEffect(() => {
     if (cargandoSesion || cargando || !usuario) return;
-    router.replace(usuario.onboardingGeneralCompletado ? '/app/dashboard' : '/app/onboarding/oposicion');
+    router.replace(rutaInicial(usuario));
   }, [cargandoSesion, cargando, usuario, router]);
 
   const entrar = async () => {
@@ -44,7 +44,7 @@ export default function LoginPage() {
     setError('');
     try {
       const res = (await login(email.trim(), password)) as any;
-      router.push(res?.usuario?.onboardingGeneralCompletado ? '/app/dashboard' : '/app/onboarding/oposicion');
+      router.push(rutaInicial(res?.usuario));
     } catch (e: any) {
       const msg = e?.response?.data?.message;
       setError(Array.isArray(msg) ? msg[0] : msg || 'Email, nick o contraseña incorrectos');

@@ -32,9 +32,12 @@ const DURACION_FADE_MS = 400;
  * parte del flujo del contenido. Se muestra unos segundos y se difumina sola.
  */
 export function PuntosGanadosCard({
+  id,
   gamificacion,
   porcentaje,
 }: {
+  /** ⭐ Id del resultado: con él, solo se enseña una vez (al recargar parecía que se ganaban otra vez). */
+  id?: string;
   gamificacion: GamificacionInfo | null | undefined;
   porcentaje?: number;
 }) {
@@ -45,6 +48,10 @@ export function PuntosGanadosCard({
 
   useEffect(() => {
     if (!tienePuntos) return;
+    const clave = id ? `oplora-puntos:${id}` : null;
+    try {
+      if (clave && sessionStorage.getItem(clave)) { setFase('oculto'); return; }
+    } catch { /* sin almacenamiento */ }
     setFase('entrando');
     const total = gamificacion!.puntosGanados;
     const duracionContador = 500;
@@ -57,7 +64,10 @@ export function PuntosGanadosCard({
     };
     raf = requestAnimationFrame(tick);
 
-    const tVisible = setTimeout(() => setFase('visible'), 30);
+    const tVisible = setTimeout(() => {
+      setFase('visible');
+      try { if (clave) sessionStorage.setItem(clave, '1'); } catch { /* sin almacenamiento */ }
+    }, 30);
     const tSalir = setTimeout(() => setFase('saliendo'), DURACION_VISIBLE_MS);
     const tOculto = setTimeout(() => setFase('oculto'), DURACION_VISIBLE_MS + DURACION_FADE_MS);
 

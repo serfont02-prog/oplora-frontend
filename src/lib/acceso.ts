@@ -56,12 +56,6 @@ export function pedirSuscripcion(motivo: 'requiere_suscripcion' | 'tema_bloquead
 /** Si un error del servidor es «hace falta OPLORA», devuelve su motivo y mensaje. */
 export function motivoSuscripcion(error: any): { motivo: string; mensaje?: string } | null {
   if (error?.response?.status !== 403) return null;
-  const m = error?.response?.data?.message;
-  if (typeof m !== 'string' || !m.startsWith('{')) return null;
-  try {
-    const d = JSON.parse(m);
-    return d?.motivo === 'requiere_suscripcion' || d?.motivo === 'tema_bloqueado' ? d : null;
-  } catch {
-    return null;
-  }
+  const { motivo, message } = error.response.data ?? {}; // el motivo lo separa lib/api.ts
+  return motivo === 'requiere_suscripcion' || motivo === 'tema_bloqueado' ? { motivo, mensaje: message } : null;
 }

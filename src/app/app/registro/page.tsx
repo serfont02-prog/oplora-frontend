@@ -2,11 +2,12 @@
 
 // ⭐ Registro en dos pasos con el diseño de la app: 1) cómo te llamamos, 2) email y contraseña.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { User, AtSign, Mail, Lock, Check } from 'lucide-react';
-import { useAuth } from '@/lib/auth';
+import { api } from '@/lib/api';
+import { useAuth, rutaInicial } from '@/lib/auth';
 import { PantallaAuth, CampoAuth, BotonAuth, AvisoAuth, EnlaceAuth } from '@/components/auth/PantallaAuth';
 import { COLOR_MARCA } from '@/components/marca/LogoOplora';
 import { TEXT_MUTED, TEXT_SECONDARY } from '@/styles/tokens';
@@ -17,7 +18,7 @@ const PASS_MIN = 8;
 
 export default function RegistroPage() {
   const router = useRouter();
-  const { registro } = useAuth();
+  const { registro, usuario, cargando: cargandoSesion } = useAuth();
 
   const [paso, setPaso] = useState<1 | 2>(1);
   const [error, setError] = useState('');
@@ -25,6 +26,10 @@ export default function RegistroPage() {
   const [form, setForm] = useState({ nombre: '', apellidos: '', nick: '', email: '', password: '', passwordConfirm: '' });
   // ⭐ Aceptación de las condiciones y la privacidad (obligatoria; el servidor guarda cuándo y qué versión)
   const [acepta, setAcepta] = useState(false);
+  // ⭐ Con la sesión ya iniciada no se enseña el formulario vacío (p. ej. al pulsar «atrás»)
+  useEffect(() => {
+    if (!cargandoSesion && !cargando && usuario) router.replace(rutaInicial(usuario));
+  }, [cargandoSesion, cargando, usuario, router]);
   const cambiar = (campo: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [campo]: v }));
 
   const validarPaso1 = () => {
@@ -42,10 +47,16 @@ export default function RegistroPage() {
     return null;
   };
 
-  const continuar = () => {
+  const continuar = async () => {
     const err = validarPaso1();
     if (err) return setError(err);
     setError('');
+    // ⭐ El nick repetido se dice aquí, donde se puede cambiar (antes salía en el paso 2)
+    setCargando(true);
+    try {
+      const { data } = await api.get(`/auth/nick-libre/${encodeURIComponent(form.nick)}`);
+      if (data?.libre === false) { setError('Ese nick ya está en uso. Prueba con otro.'); return; }
+    } catch { /* si no se puede comprobar, se comprobará al crear la cuenta */ } finally { setCargando(false); }
     setPaso(2);
   };
 
@@ -63,7 +74,7 @@ export default function RegistroPage() {
         password: form.password,
         aceptaCondiciones: true,
       });
-      router.push('/app/onboarding/oposicion');
+      router.replace('/app/onboarding/oposicion');
     } catch (e: any) {
       const msg = e?.response?.data?.message;
       setError(Array.isArray(msg) ? msg[0] : msg || 'No se ha podido crear la cuenta. Inténtalo de nuevo.');
