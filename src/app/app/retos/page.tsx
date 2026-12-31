@@ -13,7 +13,7 @@ import { FooterNavegacion } from '@/components/ui/FooterNavegacion';
 import { AvatarPerfil } from '@/components/AvatarUsuarioPerfil';
 import { IconoModalidad } from '@/components/psicotecnicos/iconos';
 import { ModalInvitar } from '@/components/invitar/FormInvitar';
-import { getOploUrl } from '@/lib/oplo';
+import { OploRedondo } from '@/components/OploRedondo';
 import TarjetaLiga from '@/components/liga/TarjetaLiga';
 import { CopaEnAvatar } from '@/components/liga/ligaUtils';
 
@@ -1465,13 +1465,7 @@ function AvatarUsuarioBase({ persona, size = 64 }: { persona: any; size?: number
   }
 
   if (persona?.tipoAvatar === 'oplo' || !persona?.tipoAvatar) {
-    return (
-      <img
-        src={getOploUrl(persona?.nivel ?? 1)}
-        alt=""
-        style={{ width: size, height: size, objectFit: 'contain', borderRadius: '50%', background: 'var(--hx-efe9e0)' }}
-      />
-    );
+    return <OploRedondo nivel={persona?.nivel ?? 1} size={size} />;
   }
 
   return (

@@ -3,7 +3,7 @@
 // ⭐ Liga Oplora — utilidades compartidas por las pantallas de la liga.
 
 import { Trophy } from 'lucide-react';
-import { getOploUrl } from '@/lib/oplo';
+import { OploRedondo } from '@/components/OploRedondo';
 
 // Variables CSS: siguen el modo claro/oscuro. No concatenar sufijos de transparencia (usar color-mix).
 export const COLOR_LIGA = 'var(--c-liga)';
@@ -144,10 +144,12 @@ export function CopaEnAvatar({ copa, size }: { copa: any; size: number }) {
 
 /** Avatar pequeño a partir de los datos públicos que devuelve la liga. */
 export function AvatarMini({ usuario, size = 30 }: { usuario: any; size?: number }) {
-  const src = usuario?.tipoAvatar === 'foto' && usuario?.avatarUrl ? usuario.avatarUrl : getOploUrl(1);
+  const src = usuario?.tipoAvatar === 'foto' && usuario?.avatarUrl ? usuario.avatarUrl : null;
   return (
     <span style={{ position: 'relative', display: 'inline-flex', flexShrink: 0 }}>
-      <img src={src} alt="" style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', background: 'var(--c-superficie-2)' }} />
+      {src
+        ? <img src={src} alt="" style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', background: 'var(--c-superficie-2)' }} />
+        : <OploRedondo nivel={1} size={size} />}
       <CopaEnAvatar copa={usuario?.copaLiga} size={size} />
     </span>
   );

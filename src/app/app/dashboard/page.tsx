@@ -24,6 +24,7 @@ import { AvatarPerfil } from '@/components/AvatarUsuarioPerfil';
 import TarjetaLiga from '@/components/liga/TarjetaLiga';
 import LogoOplora from '@/components/marca/LogoOplora';
 import { getOploUrl } from '@/lib/oplo';
+import { NIVELES, conPuntos, rangoNivel } from '@/lib/niveles';
 import { FooterNavegacion } from '@/components/ui/FooterNavegacion';
 
 
@@ -734,13 +735,7 @@ function SeccionOplo({ usuario }: { usuario: any }) {
   const puntos = usuario?.oposicionActiva?.puntos ?? 0;
   const racha = usuario?.rachaActual ?? 0;
 
-  const niveles = [
-    { nivel: 1, nombre: 'Opositor', puntosMin: 0, puntosMax: 100 },
-    { nivel: 2, nombre: 'Estudiante', puntosMin: 101, puntosMax: 300 },
-    { nivel: 3, nombre: 'Preparado', puntosMin: 301, puntosMax: 700 },
-    { nivel: 4, nombre: 'Experto', puntosMin: 701, puntosMax: 1500 },
-    { nivel: 5, nombre: 'Élite', puntosMin: 1501, puntosMax: null },
-  ];
+  const niveles = NIVELES;
 
   const nivelActual = niveles.find(n => n.nivel === nivel) ?? niveles[0];
   const nivelSiguiente = niveles.find(n => n.nivel === nivel + 1);
@@ -782,7 +777,7 @@ function SeccionOplo({ usuario }: { usuario: any }) {
                 <div style={{ fontSize: '14px', fontWeight: 700, color: TEXT_PRIMARY }}>{nivelActual.nombre}</div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '16px', fontWeight: 800, color: TEXT_PRIMARY }}>{puntos}</div>
+                <div style={{ fontSize: '16px', fontWeight: 800, color: TEXT_PRIMARY }}>{conPuntos(puntos)}</div>
                 <div style={{ fontSize: '10px', color: TEXT_MUTED }}>puntos</div>
               </div>
             </div>
@@ -797,7 +792,7 @@ function SeccionOplo({ usuario }: { usuario: any }) {
             </div>
 
             <div style={{ fontSize: '11px', color: TEXT_MUTED }}>
-              {nivelSiguiente ? `${puntosParaSiguiente} ${puntosParaSiguiente === 1 ? 'punto' : 'puntos'} para ${nivelSiguiente.nombre}` : 'Nivel máximo'}
+              {nivelSiguiente ? `${conPuntos(puntosParaSiguiente)} ${puntosParaSiguiente === 1 ? 'punto' : 'puntos'} para ${nivelSiguiente.nombre}` : 'Nivel máximo'}
             </div>
           </div>
         </div>
@@ -806,7 +801,7 @@ function SeccionOplo({ usuario }: { usuario: any }) {
       {modalAbierto && (
         <div
           onClick={() => setModalAbierto(false)}
-          style={{ position: 'fixed', inset: 0, background: 'var(--c-overlay)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: '1rem' }}
+          style={{ position: 'fixed', inset: 0, background: 'var(--c-overlay)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -815,7 +810,7 @@ function SeccionOplo({ usuario }: { usuario: any }) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
               <div>
                 <div style={{ fontSize: '15px', fontWeight: 700, color: TEXT_PRIMARY }}>Tu progreso</div>
-                <div style={{ fontSize: '12px', color: TEXT_MUTED, marginTop: '2px' }}>{puntos} puntos acumulados</div>
+                <div style={{ fontSize: '12px', color: TEXT_MUTED, marginTop: '2px' }}>{conPuntos(puntos)} puntos acumulados</div>
               </div>
               <button
                 onClick={() => setModalAbierto(false)}
@@ -829,15 +824,15 @@ function SeccionOplo({ usuario }: { usuario: any }) {
               <img
                 src={getOploUrl(nivel)}
                 alt={nivelActual.nombre}
-                style={{ width: '100px', height: '100px', objectFit: 'contain', marginBottom: '8px' }}
+                style={{ width: '100px', height: '100px', objectFit: 'contain', borderRadius: '16px', marginBottom: '8px' }}
               />
               <div style={{ fontSize: '16px', fontWeight: 700, color: TEXT_PRIMARY }}>{nivelActual.nombre}</div>
-              <div style={{ fontSize: '12px', color: TEXT_MUTED, marginTop: '2px', marginBottom: '10px' }}>Nivel {nivel} de 5</div>
+              <div style={{ fontSize: '12px', color: TEXT_MUTED, marginTop: '2px', marginBottom: '10px' }}>Nivel {nivel} de {niveles.length}</div>
               <div style={{ height: '8px', background: 'var(--c-superficie-2)', borderRadius: '999px', overflow: 'hidden' }}>
                 <div style={{ width: `${porcentajeProgreso}%`, height: '100%', background: 'var(--c-primario)', borderRadius: '999px' }} />
               </div>
               <div style={{ fontSize: '11px', color: TEXT_MUTED, marginTop: '6px' }}>
-                {nivelSiguiente ? `${puntosParaSiguiente} ${puntosParaSiguiente === 1 ? 'punto' : 'puntos'} para ${nivelSiguiente.nombre}` : 'Nivel máximo alcanzado'}
+                {nivelSiguiente ? `${conPuntos(puntosParaSiguiente)} ${puntosParaSiguiente === 1 ? 'punto' : 'puntos'} para ${nivelSiguiente.nombre}` : 'Nivel máximo alcanzado'}
               </div>
             </div>
 
@@ -875,7 +870,7 @@ function SeccionOplo({ usuario }: { usuario: any }) {
                         {conseguido && !esActual && <span style={{ fontSize: '12px', color: '#16A34A' }}>✓</span>}
                       </div>
                       <div style={{ fontSize: '11px', color: TEXT_MUTED, marginTop: '1px' }}>
-                        {n.puntosMax ? `${n.puntosMin} – ${n.puntosMax} pts` : `${n.puntosMin}+ pts`}
+                        {rangoNivel(n)}
                       </div>
                     </div>
                   </div>

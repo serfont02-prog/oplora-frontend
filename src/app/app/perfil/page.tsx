@@ -11,6 +11,8 @@ import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { getOploUrl } from '@/lib/oplo';
+import { OploRedondo } from '@/components/OploRedondo';
+import { NIVELES, conPuntos, rangoNivel } from '@/lib/niveles';
 import { useMiLiga } from '@/components/liga/TarjetaLiga';
 import { CopaEnAvatar, CopaBadge, COLOR_LIGA, BG_LIGA, nombreMes } from '@/components/liga/ligaUtils';
 import {
@@ -26,14 +28,6 @@ const BG_APP = BG_NEUTRAL;
 const SOMBRA = 'var(--c-sombra)';
 const BORDER = 'var(--hx-eef0f3)';
 const AZUL = 'var(--hx-1f7cff)';
-
-const NIVELES = [
-  { nivel: 1, nombre: 'Opositor', puntosMin: 0, puntosMax: 100 },
-  { nivel: 2, nombre: 'Estudiante', puntosMin: 101, puntosMax: 300 },
-  { nivel: 3, nombre: 'Preparado', puntosMin: 301, puntosMax: 700 },
-  { nivel: 4, nombre: 'Experto', puntosMin: 701, puntosMax: 1500 },
-  { nivel: 5, nombre: 'Élite', puntosMin: 1501, puntosMax: null },
-];
 
 // ⭐ Reduce la foto en el móvil antes de subirla (el servidor solo acepta JPG/PNG/WEBP de hasta 5 MB y
 // las fotos del móvil suelen pasar de eso). Para un avatar basta con 640 px.
@@ -163,7 +157,7 @@ export default function PerfilPage() {
     }
   };
 
-  const avatarSrc = usuario.tipoAvatar === 'foto' && usuario.avatarUrl ? usuario.avatarUrl : getOploUrl(nivel);
+  const avatarSrc = usuario.tipoAvatar === 'foto' && usuario.avatarUrl ? usuario.avatarUrl : null;
 
   return (
     <div style={{ minHeight: '100vh', background: BG_APP, paddingBottom: 40 }}>
@@ -189,7 +183,9 @@ export default function PerfilPage() {
               aria-label="Cambiar foto de perfil"
               style={{ position: 'relative', width: 72, height: 72, borderRadius: '50%', border: 'none', padding: 0, cursor: 'pointer', background: 'var(--hx-f1f5f9)', overflow: 'visible' }}
             >
-              <img src={avatarSrc} alt="" style={{ width: 72, height: 72, borderRadius: '50%', objectFit: usuario.tipoAvatar === 'foto' ? 'cover' : 'contain' }} />
+              {avatarSrc
+                ? <img src={avatarSrc} alt="" style={{ width: 72, height: 72, borderRadius: '50%', objectFit: 'cover' }} />
+                : <OploRedondo nivel={nivel} size={72} />}
               <span style={{ position: 'absolute', bottom: -2, right: -2, width: 24, height: 24, borderRadius: '50%', background: AZUL, border: '2px solid var(--c-superficie)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Camera size={12} color="white" />
               </span>
@@ -216,7 +212,7 @@ export default function PerfilPage() {
           </div>
           <div style={{ background: 'var(--c-superficie)', borderRadius: 18, boxShadow: SOMBRA, overflow: 'hidden' }}>
             <button onClick={() => setVerNiveles((v) => !v)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 14, padding: 16, background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
-              <img src={getOploUrl(nivel)} alt="" style={{ width: 60, height: 60, objectFit: 'contain', flexShrink: 0 }} />
+              <img src={getOploUrl(nivel)} alt="" style={{ width: 60, height: 60, objectFit: 'contain', borderRadius: 12, flexShrink: 0 }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
                   <div>
@@ -224,7 +220,7 @@ export default function PerfilPage() {
                     <div style={{ fontSize: 15, fontWeight: 700, color: TEXT_PRIMARY }}>{nivelActual.nombre}</div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: 17, fontWeight: 800, color: TEXT_PRIMARY, lineHeight: 1 }}>{puntos.toLocaleString('es-ES')}</div>
+                    <div style={{ fontSize: 17, fontWeight: 800, color: TEXT_PRIMARY, lineHeight: 1 }}>{conPuntos(puntos)}</div>
                     <div style={{ fontSize: 10, color: TEXT_MUTED }}>puntos</div>
                   </div>
                 </div>
@@ -233,7 +229,7 @@ export default function PerfilPage() {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <span style={{ fontSize: 11, color: TEXT_MUTED }}>
-                    {nivelSiguiente ? `${puntosParaSiguiente} ${puntosParaSiguiente === 1 ? 'punto' : 'puntos'} para ${nivelSiguiente.nombre}` : 'Nivel máximo alcanzado'}
+                    {nivelSiguiente ? `${conPuntos(puntosParaSiguiente)} ${puntosParaSiguiente === 1 ? 'punto' : 'puntos'} para ${nivelSiguiente.nombre}` : 'Nivel máximo alcanzado'}
                   </span>
                   {racha > 0 && (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, fontWeight: 700, color: 'var(--hx-c2410c)', background: 'var(--hx-fff1e8)', borderRadius: 999, padding: '2px 8px', flexShrink: 0 }}>
@@ -257,10 +253,10 @@ export default function PerfilPage() {
                   const esActual = nivel === n.nivel;
                   return (
                     <div key={n.nivel} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderBottom: i < NIVELES.length - 1 ? `1px solid ${BORDER}` : 'none', background: esActual ? 'var(--hx-f5f8ff)' : 'transparent' }}>
-                      <img src={getOploUrl(n.nivel)} alt="" style={{ width: 40, height: 40, objectFit: 'contain', opacity: conseguido ? 1 : 0.35, flexShrink: 0 }} />
+                      <img src={getOploUrl(n.nivel)} alt="" style={{ width: 40, height: 40, objectFit: 'contain', borderRadius: 8, opacity: conseguido ? 1 : 0.35, flexShrink: 0 }} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 700, color: conseguido ? TEXT_PRIMARY : TEXT_MUTED }}>{n.nivel}. {n.nombre}</div>
-                        <div style={{ fontSize: 11, color: TEXT_MUTED }}>{n.puntosMax ? `${n.puntosMin}–${n.puntosMax} puntos` : `Desde ${n.puntosMin} puntos`}</div>
+                        <div style={{ fontSize: 11, color: TEXT_MUTED }}>{rangoNivel(n)}</div>
                       </div>
                       {esActual
                         ? <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: AZUL, color: 'white' }}>Actual</span>

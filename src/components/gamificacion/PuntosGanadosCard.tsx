@@ -167,13 +167,16 @@ export function PuntosGanadosCard({
           height: 46px;
           border-radius: 50%;
           overflow: hidden;
-          background: white;
+          background: #EAF0FF; /* fijo: en oscuro la variable es transparente */
           border: 3px solid var(--c-superficie);
+          display: flex;
+          align-items: center;
+          justify-content: center;
         }
         .puntos-pill__oplo-img {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
+          width: 84%;
+          height: 84%;
+          object-fit: contain;
           display: block;
         }
 
@@ -197,13 +200,13 @@ export function PuntosGanadosCard({
           color: white;
         }
         .puntos-pill--nivel .puntos-pill__mas {
-          color: var(--hx-fde68a);
+          color: #FDE68A;
         }
         .puntos-pill__nivel-badge {
           margin-top: 3px;
           font-size: 13px;
           font-weight: 700;
-          color: var(--hx-fde68a);
+          color: #FDE68A;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
@@ -211,7 +214,7 @@ export function PuntosGanadosCard({
         .puntos-pill__frase {
           margin-top: 2px;
           font-size: 13px;
-          color: var(--hx-cbd5e1);
+          color: #CBD5E1;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;

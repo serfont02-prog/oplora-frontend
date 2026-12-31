@@ -240,6 +240,10 @@ export default function TestPage({ params }: TestPageProps) {
   const [errorGuardado, setErrorGuardado] = useState(false);
 
   const finalizandoRef = useRef(false);
+  const esperaResultadoRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (esperaResultadoRef.current) clearTimeout(esperaResultadoRef.current); }, []);
+  // ⭐ La pantalla del resultado se descarga mientras se hace el test
+  useEffect(() => { router.prefetch(`/app/test/${oposicionId}/resultado`); }, [router, oposicionId]);
   const finalizar = async () => {
     // ⭐ Evita guardar dos veces (p. ej. pulsar "Ver resultados" justo cuando salta el tiempo)
     if (finalizandoRef.current) return;
@@ -282,7 +286,11 @@ export default function TestPage({ params }: TestPageProps) {
 
       // ⭐ Con los ajustes de este test, para poder hacer otro igual desde el resultado
       const ajustes = modo === 'repaso' || modo === 'primer_reto' ? '' : `&ajustes=${encodeURIComponent(sinSeguir(searchParams.toString()))}`;
-      router.replace(`/app/test/${oposicionId}/resultado?modo=${modo}${ajustes}`);
+      const destino = `/app/test/${oposicionId}/resultado?modo=${modo}${ajustes}`;
+      router.replace(destino);
+      // ⭐ Si la pantalla del resultado aún no estaba descargada, a veces la navegación no llegaba a
+      // completarse y se quedaba en «Corrigiendo test…». El resultado ya está guardado: se abre recargando.
+      esperaResultadoRef.current = setTimeout(() => window.location.replace(destino), 1500);
   };
 
   

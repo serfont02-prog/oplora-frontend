@@ -17,12 +17,12 @@ const flashcards = [
   {
     id: 2,
     front: '¿Qué son los puntos?',
-    back: 'Ganas puntos al acertar preguntas. Subes de nivel y desbloqueas contenido.',
+    back: 'Ganas puntos al acertar preguntas, dominar flashcards y ganar duelos. Con ellos subes de nivel.',
   },
   {
     id: 3,
     front: '¿Qué es el nivel?',
-    back: 'Tu nivel determina la dificultad de los tests. Empiezas en nivel 1 y vas subiendo.',
+    back: 'Mide tu constancia. Empiezas como Aspirante y, a base de practicar, puedes llegar a Leyenda.',
   },
   {
     id: 4,
