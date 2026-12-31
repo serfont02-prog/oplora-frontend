@@ -17,7 +17,7 @@ interface Noticia {
   resumen?: string | null;
   contenido?: string | null;
   urlOrigen?: string | null;
-  convocatoria?: { id: string; anyo: number } | null;
+  convocatoria?: { id: string; anyo: number; oposicion?: { id: string; nombre: string } | null } | null;
   oposicion?: { id: string; nombre: string } | null;
   ley?: { id: string; nombre: string } | null;
   versionLey?: { id: string; version: string; fechaPublicacion?: string | null } | null;
@@ -153,6 +153,12 @@ function fechaDeLaNoticia(n: Noticia): string | null {
   return null;
 }
 
+/** A quién llega: con varias oposiciones, «Convocatoria 2026» a secas no lo decía. */
+function ambito(n: Noticia): string {
+  if (n.convocatoria) return n.convocatoria.oposicion ? `${n.convocatoria.oposicion.nombre} ${n.convocatoria.anyo}` : `Convocatoria ${n.convocatoria.anyo}`;
+  return n.oposicion?.nombre ?? 'Global';
+}
+
 function TextoFechas({ n }: { n: Noticia }) {
   const fecha = fechaDeLaNoticia(n);
   const automatica = n.origen === 'scraper_boe' || n.origen === 'cambio_normativa';
@@ -235,7 +241,7 @@ export default function AdminNoticiasPage() {
       contenido: n.contenido ?? '',
       urlOrigen: n.urlOrigen ?? '',
       ambito: n.convocatoria ? 'convocatoria' : n.oposicion ? 'oposicion' : 'global',
-      oposicionId: n.oposicion?.id ?? '',
+      oposicionId: n.oposicion?.id ?? n.convocatoria?.oposicion?.id ?? '',
       convocatoriaId: n.convocatoria?.id ?? '',
       destacada: n.destacada,
       prioridad: n.prioridad,
@@ -298,8 +304,9 @@ export default function AdminNoticiasPage() {
               <div key={n.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'white', border: '1px solid #F3E8B8', borderRadius: 8, padding: '8px 12px' }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 500, color: '#111827' }}>{n.titulo}</div>
+                  {n.tipo === 'legislativa' && n.resumen && <div style={{ fontSize: 12, color: '#374151', margin: '2px 0' }}>{n.resumen}</div>}
                   <div style={{ fontSize: 11, color: '#9ca3af' }}>
-                    <TextoFechas n={n} /> · {TIPO_LABEL[n.tipo]} · {ORIGEN_LABEL[n.origen]} · {n.convocatoria ? `Convocatoria ${n.convocatoria.anyo}` : n.oposicion?.nombre ?? 'Global'}
+                    <TextoFechas n={n} /> · {TIPO_LABEL[n.tipo]} · {ORIGEN_LABEL[n.origen]} · {ambito(n)}
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
@@ -357,7 +364,7 @@ export default function AdminNoticiasPage() {
                     <span style={{ fontSize: 13, fontWeight: 500, color: '#111827' }}>{n.titulo}</span>
                   </div>
                   <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 2 }}>
-                    <TextoFechas n={n} /> · {TIPO_LABEL[n.tipo]} · {ORIGEN_LABEL[n.origen]} · {n.convocatoria ? `Convocatoria ${n.convocatoria.anyo}` : n.oposicion ? n.oposicion.nombre : 'Global'}
+                    <TextoFechas n={n} /> · {TIPO_LABEL[n.tipo]} · {ORIGEN_LABEL[n.origen]} · {ambito(n)}
                     {n.fechaProgramada && new Date(n.fechaProgramada) > new Date() && ` · Programada ${formatearFecha(n.fechaProgramada)}`}
                   </div>
                 </div>

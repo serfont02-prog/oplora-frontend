@@ -270,6 +270,8 @@ const { data: titulosEstructura = [] } = useQuery({
         queryClient.invalidateQueries({ queryKey: ['ley', id] });
         queryClient.invalidateQueries({ queryKey: ['titulos-estructura'] });
         queryClient.invalidateQueries({ queryKey: ['disposiciones-ley'] });
+        queryClient.invalidateQueries({ queryKey: ['noticias-admin'] });
+        queryClient.invalidateQueries({ queryKey: ['noticias-pendientes-revision'] });
       }
     },
     onError: (e: any) => {
@@ -1416,6 +1418,27 @@ const editarArticulo = useMutation({
                     {r.articulos.soloEnApp.length > 0 && <><br /><span style={{ color: '#b45309' }}>En la app pero no en el JSON (no se tocan): {r.articulos.soloEnApp.join(', ')}</span></>}
                     {r.disposiciones.soloEnApp.length > 0 && <><br />Disposiciones solo en la app (no se tocan): {r.disposiciones.soloEnApp.join(', ')}</>}
                   </div>
+                  {/* ⭐ Noticias en borrador que ha generado el cambio */}
+                  {r.aplicado && r.noticias !== undefined && (
+                    <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#fffbeb', border: '1px solid #fde68a', marginBottom: '10px', lineHeight: 1.6 }}>
+                      {r.noticias === null ? (
+                        <>La ley se ha actualizado, pero <strong>no se pudo crear la noticia</strong>. Créala a mano en Noticias.</>
+                      ) : r.noticias.length === 0 ? (
+                        <>No se ha creado ninguna noticia: solo cambian detalles de formato, esta versión no es la activa o ninguna convocatoria en uso tiene esta ley.</>
+                      ) : (
+                        <>
+                          <strong>Noticias pendientes de revisar:</strong>
+                          {r.noticias.map((n: any) => (
+                            <div key={n.noticiaId}>
+                              · {n.oposicion} {n.anyo}{n.temas.length > 0 ? ` (temas ${n.temas.join(', ')})` : ' (ningún tema vinculado a lo que cambia)'}
+                              {n.ampliada && ' — añadido a la que ya estaba pendiente'}
+                            </div>
+                          ))}
+                          <a href="/admin/noticias" style={{ color: '#92400e', fontWeight: 600 }}>Revisar y publicar</a>
+                        </>
+                      )}
+                    </div>
+                  )}
                   {!r.aplicado && r.muestras.map((mu: any) => (
                     <div key={mu.numero} style={{ marginBottom: '10px' }}>
                       <div style={{ fontWeight: 600, marginBottom: '4px' }}>{etiquetaArticulo(mu.numero)}</div>
