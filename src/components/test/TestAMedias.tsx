@@ -40,7 +40,7 @@ function Tarjeta({ d, borrar, Icon, nombre }: { d: any; borrar: () => void; Icon
           {d.titulo} · {d.contestadas} de {d.total}
         </div>
       </div>
-      <button onClick={() => router.push(d.url)} style={{ flexShrink: 0, background: 'var(--c-azul)', color: 'white', border: 'none', fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '9px 14px', cursor: 'pointer' }}>
+      <button onClick={() => router.push(d.url)} style={{ flexShrink: 0, background: 'var(--c-azul)', color: 'var(--c-sobre-color)', border: 'none', fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '9px 14px', cursor: 'pointer' }}>
         Seguir
       </button>
       <button onClick={() => setConfirmar(true)} aria-label={`Descartar el ${nombre} a medias`} style={{ flexShrink: 0, background: 'none', border: 'none', padding: 4, margin: '0 -6px 0 -4px', cursor: 'pointer', display: 'flex' }}>

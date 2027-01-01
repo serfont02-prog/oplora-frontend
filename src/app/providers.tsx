@@ -3,6 +3,7 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AvisoConexion, { EVENTO_ERROR_CARGA } from '@/components/ui/AvisoConexion';
 import HojaSuscripcion from '@/components/ui/HojaSuscripcion';
+import TituloPestana from '@/components/ui/TituloPestana';
 import { useState } from 'react';
 import { AuthProvider } from '@/lib/auth';
 import { ProveedorTema } from '@/lib/tema';
@@ -42,6 +43,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           {children}
           <AvisoConexion />
           <HojaSuscripcion />
+          <TituloPestana />
         </AuthProvider>
       </ProveedorTema>
     </QueryClientProvider>

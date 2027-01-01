@@ -188,7 +188,7 @@ function TarjetaJornada({ data }: { data: any }) {
 
       {j && (j.estado === 'abierta' || j.estado === 'cerrada') && (
         <div style={{ fontSize: 11, color: TEXT_MUTED }}>
-          {data.participantes} {data.participantes === 1 ? 'opositor ha entregado' : 'opositores han entregado'} en tu división
+          {data.participantes > 0 ? `${data.participantes} ${data.participantes === 1 ? 'opositor ha entregado' : 'opositores han entregado'} en tu división` : 'Nadie ha entregado todavía en tu división'}
         </div>
       )}
 

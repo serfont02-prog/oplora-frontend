@@ -412,7 +412,7 @@ export default function RetoFCDetallePage() {
             <button
               onClick={() => enviarRevancha.mutate()}
               disabled={enviarRevancha.isPending}
-              style={{ width: '100%', padding: 14, background: COLOR_FC, color: 'white', border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, opacity: enviarRevancha.isPending ? 0.7 : 1 }}
+              style={{ width: '100%', padding: 14, background: COLOR_FC, color: 'var(--c-sobre-color)', border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, opacity: enviarRevancha.isPending ? 0.7 : 1 }}
             >
               <RotateCcw size={16} /> {enviarRevancha.isPending ? 'Enviando…' : 'Pedir la revancha'}
             </button>

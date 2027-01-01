@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEstadoRepaso, nPreguntas, cuandoToca } from '@/lib/repaso';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useAcceso } from '@/lib/acceso';
 import { elegirConvocatoria } from '@/lib/convocatoria';
 import { Share2, ChevronDown, ChevronRight, X, CheckCircle2, XCircle, MinusCircle, Lightbulb, Target, Layers, LogOut } from 'lucide-react';
 import { FooterNavegacion } from '@/components/ui/FooterNavegacion';
@@ -40,6 +41,7 @@ export default function ResultadoTestPage() {
   const params = useParams();
   const searchParams = useSearchParams();
   const { usuario } = useAuth();
+  const { acceso } = useAcceso(!!usuario);
   const oposicionId = params.id as string;
   const modo = searchParams.get('modo');
   const ajustes = searchParams.get('ajustes'); // los del test que se acaba de hacer
@@ -117,7 +119,8 @@ export default function ResultadoTestPage() {
   const titulo = modo === 'repaso' ? 'Repaso inteligente' : modo === 'primer_reto' ? 'Primer reto' : 'Resultado del test';
 
   const repasoHoy = repaso?.pendientesHoy ?? 0;
-  const puedeRepasar = modo !== 'primer_reto' && !!repaso && repaso.enRepaso > 0;
+  // ⭐ Sin suscripción no se ofrece: el repaso está incluido en OPLORA
+  const puedeRepasar = modo !== 'primer_reto' && !!repaso && repaso.enRepaso > 0 && acceso?.completo !== false;
 
   const media = Number.isFinite(resultado.mediaAcierto) ? resultado.mediaAcierto : null;
   const mejor = Number.isFinite(resultado.mejorResultado) ? resultado.mejorResultado : null;

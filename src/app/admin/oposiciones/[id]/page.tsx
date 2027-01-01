@@ -429,6 +429,9 @@ const crearConv = useMutation({
     function serializarBloques(bloques: any[] = []) {
       return bloques.map((b) => `${b.nombre}|${b.descripcion ?? ''}`).join('\n');
     }
+  // ⭐ La ficha no trae el recuento de la lista: se mira en sus convocatorias (antes ponía siempre «Inactiva»)
+  const estaActiva = ((oposicion as any).convocatorias ?? []).some((c: any) => c.estado === 'activa');
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
 
@@ -450,8 +453,8 @@ const crearConv = useMutation({
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
             <span style={{ fontSize: '16px', fontWeight: 600, color: '#111827' }}>{oposicion.nombre}</span>
-            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '20px', fontWeight: 500, background: (oposicion as any).convocatoriasActivas > 0 ? '#f0fdf4' : '#f3f4f6', color: (oposicion as any).convocatoriasActivas > 0 ? '#15803d' : '#6b7280' }}>
-              {(oposicion as any).convocatoriasActivas > 0 ? 'Activa' : 'Inactiva'}
+            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '20px', fontWeight: 500, background: estaActiva ? '#f0fdf4' : '#f3f4f6', color: estaActiva ? '#15803d' : '#6b7280' }}>
+              {estaActiva ? 'Activa' : 'Inactiva'}
             </span>
           </div>
           <div style={{ fontSize: '12px', color: '#9ca3af', display: 'flex', gap: '8px' }}>

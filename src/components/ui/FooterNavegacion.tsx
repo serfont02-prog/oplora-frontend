@@ -50,12 +50,14 @@ export function FooterNavegacion({ usuario, oposicionId, activo = 'inicio' }: { 
   return (
     <footer
       style={{
-        position: 'fixed', bottom: 0, left: 0, right: 0, height: 64,
+        position: 'fixed', bottom: 0, left: 0, right: 0, height: 'calc(64px + env(safe-area-inset-bottom))', // ⭐ el margen del iPhone se suma: antes aplastaba los iconos
         background: 'var(--c-superficie)', borderTop: '1px solid var(--c-borde)',
-        display: 'flex', justifyContent: 'space-around', alignItems: 'center',
+        display: 'flex', justifyContent: 'center', alignItems: 'center',
         paddingBottom: 'env(safe-area-inset-bottom)', zIndex: 50,
       }}
     >
+      {/* ⭐ En ordenador, los botones quedan bajo el contenido y no repartidos por toda la pantalla */}
+      <div style={{ width: '100%', maxWidth: 640, display: 'flex', justifyContent: 'space-around', alignItems: 'center' }}>
       {items.map(({ key, label, icon: Icon, onClick, color }) => {
         const esActivo = activo === key;
         return (
@@ -81,6 +83,7 @@ export function FooterNavegacion({ usuario, oposicionId, activo = 'inicio' }: { 
           </button>
         );
       })}
+      </div>
     </footer>
   );
 }

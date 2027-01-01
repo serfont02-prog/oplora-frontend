@@ -3,10 +3,10 @@
 // Mientras sigan entre corchetes, las páginas los muestran tal cual (y Stripe no aceptará la web).
 
 export const TITULAR = {
-  nombre: '[NOMBRE Y APELLIDOS]',
-  nif: '[NIF]',
-  domicilio: '[DOMICILIO COMPLETO: CALLE, NÚMERO, CÓDIGO POSTAL, LOCALIDAD Y PROVINCIA]',
-  email: '[EMAIL DE CONTACTO]',
+  nombre: '[JOSE LUIS FONTAO GARCÍA]',
+  nif: '[33343784V]',
+  domicilio: '[RUA SERRA DE ANCARES 22 BJ IZQ]',
+  email: '[administrador@oplora.es]',
 };
 
 export const NOMBRE_SERVICIO = 'OPLORA';

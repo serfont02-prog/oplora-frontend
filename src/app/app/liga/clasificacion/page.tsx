@@ -79,7 +79,7 @@ export default function ClasificacionesLigaPage() {
                     flex: 1, border: 'none', borderRadius: 9, padding: '9px 0', cursor: 'pointer',
                     fontSize: 13, fontWeight: 700,
                     background: pestana === k ? COLOR_LIGA : 'transparent',
-                    color: pestana === k ? 'white' : TEXT_MUTED,
+                    color: pestana === k ? 'var(--c-sobre-color)' : TEXT_MUTED,
                   }}
                 >
                   {label}

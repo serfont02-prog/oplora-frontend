@@ -65,6 +65,15 @@ textarea {
   font: inherit;
 }
 
+/* ⭐ iPhone: con menos de 16 px, Safari amplía la pantalla al tocar un campo y la deja descuadrada */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 .op-app-surface {
   background: var(--op-color-bg);
   color: var(--op-color-ink);
@@ -156,6 +165,7 @@ textarea {
   --c-overlay: rgba(2, 6, 23, 0.55);  /* velo de ventanas: se usa con desenfoque */
 
   --c-azul: #1F7CFF;
+  --c-sobre-color: #FFFFFF; /* texto sobre un botón de color: en oscuro los colores son claros y el blanco no se leía */
   --c-azul-bg: #EAF0FF;
   --c-verde: #4D7C0F;
   --c-verde-bg: #F3FAE9;
@@ -373,6 +383,7 @@ html[data-tema='oscuro'] {
   --c-overlay: rgba(2, 6, 23, 0.65);
 
   --c-azul: #5A9CFF;
+  --c-sobre-color: #0F172A;
   --c-azul-bg: rgba(90, 156, 255, 0.16);
   --c-verde: #A3D65C;
   --c-verde-bg: rgba(163, 214, 92, 0.14);

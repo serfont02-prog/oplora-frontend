@@ -3,14 +3,15 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
-import { BG_NEUTRAL as BG_APP } from '@/styles/tokens';
+import { BG_NEUTRAL as BG_APP, TEXT_MUTED } from '@/styles/tokens';
+import { conPuntos } from '@/lib/niveles';
+import CabeceraPractica from '@/components/entrenamiento/CabeceraPractica';
+import CargaEsqueleto from '@/components/marca/CargaEsqueleto';
 import ErrorCarga from '@/components/ui/ErrorCarga';
 
 const TEXT_PRIMARY = 'var(--hx-111827)';
-const TEXT_SECONDARY = 'var(--hx-6b7280)';
-const TEXT_MUTED = 'var(--hx-9ca3af)';
 
 export default function CambiarConvocatoriaPage() {
   const params = useParams();
@@ -39,26 +40,22 @@ export default function CambiarConvocatoriaPage() {
     },
   });
 
-  if (isLoading) return null;
+  if (isLoading) return <CargaEsqueleto variante="ficha" fondo={BG_APP} texto="Cargando convocatorias" />;
   if (isError && !data) return <ErrorCarga pantalla fondo={BG_APP} onReintentar={() => refetch()} />;
 
   return (
     <div style={{ minHeight: '100vh', background: BG_APP, paddingBottom: 40 }}>
       <div style={{ maxWidth: 560, margin: '0 auto', padding: '1.25rem' }}>
 
-        <button onClick={() => router.back()} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', color: TEXT_SECONDARY, fontSize: 13, marginBottom: 16 }}>
-          <ArrowLeft size={15} />
-          Atrás
-        </button>
-
-        <div style={{ marginBottom: 20 }}>
-          <div style={{ fontSize: 12, color: TEXT_MUTED, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>
-            Convocatoria
-          </div>
-          <div style={{ fontSize: 19, fontWeight: 700, color: TEXT_PRIMARY }}>
-            Elige tu convocatoria
-          </div>
+        <div style={{ marginBottom: 18 }}>
+          <CabeceraPractica eyebrow="Convocatoria" titulo="Elige tu convocatoria" onVolver={() => router.back()} />
         </div>
+
+        {cambiar.isError && (
+          <div role="alert" style={{ background: 'var(--hx-fef2f2)', color: 'var(--hx-b91c1c)', borderRadius: 12, padding: '10px 14px', fontSize: 13, marginBottom: 10 }}>
+            {[(cambiar.error as any)?.response?.data?.message].flat()[0] ?? 'No se ha podido cambiar. Inténtalo de nuevo.'}
+          </div>
+        )}
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {data?.disponibles?.map((c: any) => {
@@ -78,7 +75,7 @@ export default function CambiarConvocatoriaPage() {
                 <div>
                   <div style={{ fontSize: 14, fontWeight: 700, color: TEXT_PRIMARY }}>Convocatoria {c.anyo}</div>
                   <div style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 2 }}>
-                    {c.plazas ? `${c.plazas} plazas` : ''} {c.estado === 'activa' ? '· Activa' : ''}
+                    {[c.plazas ? `${conPuntos(c.plazas)} plazas` : null, c.estado === 'activa' ? 'Activa' : null].filter(Boolean).join(' · ')}
                   </div>
                 </div>
                 {esActual && <CheckCircle2 size={18} color="var(--hx-1f7cff)" />}

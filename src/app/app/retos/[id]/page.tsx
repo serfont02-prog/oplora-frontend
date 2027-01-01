@@ -417,7 +417,7 @@ export default function RetoDetallePage() {
             <button
               onClick={() => revancha.mutate()}
               disabled={revancha.isPending}
-              style={{ width: '100%', padding: 14, background: COLOR_RETOS, color: 'white', border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, opacity: revancha.isPending ? 0.7 : 1 }}
+              style={{ width: '100%', padding: 14, background: COLOR_RETOS, color: 'var(--c-sobre-color)', border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, opacity: revancha.isPending ? 0.7 : 1 }}
             >
               <RotateCcw size={16} /> {revancha.isPending ? 'Enviando…' : 'Pedir la revancha'}
             </button>

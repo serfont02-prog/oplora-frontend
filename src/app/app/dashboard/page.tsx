@@ -24,7 +24,8 @@ import { AvatarPerfil } from '@/components/AvatarUsuarioPerfil';
 import TarjetaLiga from '@/components/liga/TarjetaLiga';
 import LogoOplora from '@/components/marca/LogoOplora';
 import { getOploUrl } from '@/lib/oplo';
-import { NIVELES, conPuntos, rangoNivel } from '@/lib/niveles';
+import { conPuntos, rangoNivel } from '@/lib/niveles';
+import { useNiveles } from '@/lib/useNiveles';
 import { FooterNavegacion } from '@/components/ui/FooterNavegacion';
 
 
@@ -498,7 +499,7 @@ function WidgetRepasosHoy({ oposicionId, router }: any) {
           )}
         </div>
         {uno && (
-          <span style={{ flexShrink: 0, background: 'var(--c-azul)', color: 'white', fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '7px 12px' }}>
+          <span style={{ flexShrink: 0, background: 'var(--c-azul)', color: 'var(--c-sobre-color)', fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '7px 12px' }}>
             Repasar
           </span>
         )}
@@ -551,7 +552,7 @@ function WidgetPreguntasHoy({ oposicionId, router }: any) {
         <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: TEXT_PRIMARY }}>{nPreguntas(n)} para repasar hoy</span>
         <span style={{ display: 'block', fontSize: 12, color: TEXT_MUTED, marginTop: 1 }}>Las que fallaste o dejaste en blanco</span>
       </span>
-      <span style={{ flexShrink: 0, background: 'var(--c-azul)', color: 'white', fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '7px 12px' }}>Repasar</span>
+      <span style={{ flexShrink: 0, background: 'var(--c-azul)', color: 'var(--c-sobre-color)', fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '7px 12px' }}>Repasar</span>
     </button>
   );
 }
@@ -735,7 +736,7 @@ function SeccionOplo({ usuario }: { usuario: any }) {
   const puntos = usuario?.oposicionActiva?.puntos ?? 0;
   const racha = usuario?.rachaActual ?? 0;
 
-  const niveles = NIVELES;
+  const niveles = useNiveles();
 
   const nivelActual = niveles.find(n => n.nivel === nivel) ?? niveles[0];
   const nivelSiguiente = niveles.find(n => n.nivel === nivel + 1);

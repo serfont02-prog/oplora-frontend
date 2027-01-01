@@ -4,10 +4,13 @@ import { useEffect } from 'react';
 import { useAuth } from '@/lib/auth';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { ArrowLeft, ExternalLink, FileText } from 'lucide-react';
+import { ExternalLink, FileText } from 'lucide-react';
 import { useRouter, useParams } from 'next/navigation';
 import { FooterNavegacion } from '@/components/ui/FooterNavegacion';
 import { BG_NEUTRAL } from '@/styles/tokens';
+import { conPuntos } from '@/lib/niveles';
+import { elegirConvocatoria } from '@/lib/convocatoria';
+import CabeceraPractica from '@/components/entrenamiento/CabeceraPractica';
 import ErrorCarga from '@/components/ui/ErrorCarga';
 import CargaEsqueleto from '@/components/marca/CargaEsqueleto';
 
@@ -68,10 +71,10 @@ export default function OposicionDocumentosPage() {
     enabled: !!usuario,
   });
 
-  const convocatoriaActiva = convocatorias.find((c: any) => c.estado === 'activa');
-  const ultimaConvocatoria = convocatorias[0];
-  const convoc = convocatoriaActiva ?? ultimaConvocatoria;
-  const convId = convocatoriaActiva?.id ?? ultimaConvocatoria?.id;
+  // ⭐ La convocatoria que prepara el usuario (antes, la primera activa de la lista)
+  const convoc = elegirConvocatoria<any>(convocatorias, usuario, id);
+  const convId = convoc?.id;
+  const convocatoriaActiva = convoc?.estado === 'activa';
 
   const { data: documentos = [], isLoading: cargandoDocs } = useQuery({
     queryKey: ['documentos-usuario', convId],
@@ -91,24 +94,9 @@ export default function OposicionDocumentosPage() {
   return (
     <div style={{ minHeight: '100vh', background: BG_NEUTRAL, paddingBottom: '90px' }}>
 
-      {/* Header sticky */}
-      <div style={{ background: 'var(--c-superficie)', borderBottom: '1px solid var(--hx-f3f4f6)', padding: '0 1.25rem', position: 'sticky', top: 0, zIndex: 10 }}>
-        <div style={{ minHeight: '52px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '8px 0', maxWidth: '560px', margin: '0 auto' }}>
-          <button
-            onClick={() => router.push('/app/dashboard')}
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--hx-6b7280)', background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0 }}
-          >
-            <ArrowLeft size={14} />
-            Inicio
-          </button>
-          <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--hx-111827)', textAlign: 'center', lineHeight: 1.4 }}>
-            Documentos oficiales
-          </span>
-          <span style={{ width: '50px', flexShrink: 0 }} />
-        </div>
-      </div>
-
       <div style={{ maxWidth: '560px', margin: '0 auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+
+        <CabeceraPractica eyebrow="Tu convocatoria" titulo="Documentos oficiales" onVolver={() => (window.history.length > 1 ? router.back() : router.push('/app/dashboard'))} />
 
         {/* Hero oscuro */}
         <div style={{
@@ -122,9 +110,6 @@ export default function OposicionDocumentosPage() {
         }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px' }}>
             <div>
-              <div style={{ fontSize: '11px', color: 'var(--hx-94a3b8)', fontWeight: 500, marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Documentos oficiales
-              </div>
               <div style={{ fontSize: '16px', fontWeight: 700, lineHeight: 1.3 }}>
                 {oposicion.nombre}
               </div>
@@ -144,14 +129,14 @@ export default function OposicionDocumentosPage() {
               <span style={{ fontSize: '12px', color: 'var(--hx-94a3b8)' }}>Convocatoria {convoc.anyo}</span>
               {convoc.plazas && (
                 <>
-                  <span style={{ fontSize: '12px', color: 'var(--hx-475569)' }}>·</span>
-                  <span style={{ fontSize: '12px', color: 'var(--hx-94a3b8)' }}>{convoc.plazas.toLocaleString()} plazas</span>
+                  <span style={{ fontSize: '12px', color: 'var(--hx-94a3b8)' }}>·</span>
+                  <span style={{ fontSize: '12px', color: 'var(--hx-94a3b8)' }}>{conPuntos(convoc.plazas)} plazas</span>
                 </>
               )}
               {!cargandoDocs && (
                 <>
-                  <span style={{ fontSize: '12px', color: 'var(--hx-475569)' }}>·</span>
-                  <span style={{ fontSize: '12px', color: 'var(--hx-94a3b8)' }}>{documentos.length} documentos</span>
+                  <span style={{ fontSize: '12px', color: 'var(--hx-94a3b8)' }}>·</span>
+                  <span style={{ fontSize: '12px', color: 'var(--hx-94a3b8)' }}>{documentos.length} {documentos.length === 1 ? 'documento' : 'documentos'}</span>
                 </>
               )}
             </div>
@@ -161,15 +146,15 @@ export default function OposicionDocumentosPage() {
         {/* Lista de documentos */}
         {cargandoDocs ? (
           <div style={{ background: 'var(--c-superficie)', border: '1px solid var(--hx-f3f4f6)', borderRadius: '14px', padding: '2rem', textAlign: 'center' }}>
-            <div style={{ fontSize: '13px', color: 'var(--hx-9ca3af)' }}>Cargando documentos...</div>
+            <div style={{ fontSize: '13px', color: 'var(--hx-6b7280)' }}>Cargando documentos...</div>
           </div>
         ) : documentos.length === 0 ? (
           <div style={{ background: 'var(--c-superficie)', border: '1px solid var(--hx-f3f4f6)', borderRadius: '14px', padding: '3rem', textAlign: 'center' }}>
             <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: 'var(--hx-f3f4f6)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>
-              <FileText size={22} color="var(--hx-9ca3af)" />
+              <FileText size={22} color="var(--hx-6b7280)" />
             </div>
             <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--hx-111827)', marginBottom: '4px' }}>Sin documentos</div>
-            <div style={{ fontSize: '12px', color: 'var(--hx-9ca3af)' }}>
+            <div style={{ fontSize: '12px', color: 'var(--hx-6b7280)' }}>
               No hay documentos publicados para esta convocatoria
             </div>
           </div>
@@ -212,13 +197,13 @@ export default function OposicionDocumentosPage() {
                       {doc.descripcion}
                     </div>
                   )}
-                  <div style={{ fontSize: '11px', color: 'var(--hx-9ca3af)', marginTop: '3px', display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div style={{ fontSize: '11px', color: 'var(--hx-6b7280)', marginTop: '3px', display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <span style={{ padding: '1px 6px', borderRadius: '20px', fontWeight: 500, background: color.bg, color: color.color, fontSize: '10px' }}>
                       {tipoDocLabel[doc.tipo] ?? 'Doc'}
                     </span>
                     <span>·</span>
                     <span>{new Date(doc.fechaPublicacion ?? doc.detectadoEn).toLocaleDateString('es-ES')}</span>
-                    {doc.subtipo && <><span>·</span><span>{doc.subtipo.replace('_', ' ')}</span></>}
+                    {doc.subtipo && <><span>·</span><span>{doc.subtipo.replace(/_/g, ' ')}</span></>}
                   </div>
                 </div>
                 <ExternalLink size={13} color="var(--hx-d1d5db)" style={{ flexShrink: 0 }} />

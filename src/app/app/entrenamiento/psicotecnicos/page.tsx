@@ -4,6 +4,7 @@
 // círculos flotantes, tarjetas blancas con la sombra común y solo iconos lucide (Brain = psicotécnicos
 // en toda la app; cada modalidad tiene el suyo en components/psicotecnicos/iconos).
 
+import { conPuntos } from '@/lib/niveles';
 import { useAuth } from '@/lib/auth';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -119,12 +120,12 @@ export default function PsicotecnicosHubPage() {
                 valor={(semana.totalPreguntas ?? 0) > 0 ? `${semana.precision}%` : '—'}
                 porcentaje={(semana.totalPreguntas ?? 0) > 0 ? semana.precision : 0}
                 label="Esta semana"
-                sub={`${(semana.totalPreguntas ?? 0).toLocaleString('es-ES')} preguntas`}
+                sub={`${conPuntos(semana.totalPreguntas ?? 0)} preguntas`}
               />
               <CirculoDato
-                valor={entrenamientos.toLocaleString('es-ES')}
+                valor={conPuntos(entrenamientos)}
                 label="Entrenamientos"
-                sub={`${(total.totalPreguntas ?? 0).toLocaleString('es-ES')} preguntas`}
+                sub={`${conPuntos(total.totalPreguntas ?? 0)} preguntas`}
               />
             </div>
           </section>

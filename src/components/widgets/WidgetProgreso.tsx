@@ -4,6 +4,7 @@
 // cada dato es un círculo blanco con la sombra común y el aro de progreso dentro. El periodo se
 // cambia con un selector en línea (antes abría una ventana) y se sigue guardando como preferencia.
 
+import { conPuntos } from '@/lib/niveles';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, COLOR_FC, COLOR_PSICO } from '@/styles/tokens';
@@ -58,7 +59,7 @@ function CirculoDato({ porcentaje, color, label, sub, sinDatos }: { porcentaje: 
   );
 }
 
-const plural = (n: number, uno: string, varios: string) => `${n.toLocaleString('es-ES')} ${n === 1 ? uno : varios}`;
+const plural = (n: number, uno: string, varios: string) => `${conPuntos(n)} ${n === 1 ? uno : varios}`;
 
 export default function WidgetProgreso({
   ubicacion,
@@ -137,7 +138,7 @@ export default function WidgetProgreso({
       key: 'fc', label: 'Flashcards dominadas', color: COLOR_FC,
       porcentaje: Number(fc.porcentajeDominadas ?? 0), sinDatos: !fcPeriodo,
       // ⭐ «6 de 1.245»: el porcentaje es sobre todas las flashcards de la oposición
-      sub: nBanco > 0 ? `${nDominadas.toLocaleString('es-ES')} de ${nBanco.toLocaleString('es-ES')}` : plural(nDominadas, 'dominada', 'dominadas'),
+      sub: nBanco > 0 ? `${conPuntos(nDominadas)} de ${conPuntos(nBanco)}` : plural(nDominadas, 'dominada', 'dominadas'),
     },
     ...(hayPsicotecnicos ? [{
       key: 'psico', label: 'Acierto en psicotécnicos', color: COLOR_PSICO,

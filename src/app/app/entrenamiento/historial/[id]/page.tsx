@@ -19,12 +19,13 @@ export default function TestHechoPage() {
   const router = useRouter();
   const { usuario } = useAuth();
 
-  const { data: t, isLoading, isError, refetch } = useQuery({
+  const { data: t, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['historial-test', id],
     queryFn: async () => (await api.get(`/test/historial-detalle/${id}`)).data,
     enabled: !!usuario && !!id,
   });
 
+  if (isError && !t && [400, 404].includes((error as any)?.response?.status)) return <ErrorCarga pantalla fondo={BG_APP} titulo="No encontramos este test" texto="Puede que el enlace no sea correcto." />;
   if (isError && !t) return <ErrorCarga pantalla fondo={BG_APP} onReintentar={() => refetch()} />;
   if (isLoading || !t || !usuario) return <CargaEsqueleto variante="resultado" fondo={BG_APP} texto="Cargando test" />;
 

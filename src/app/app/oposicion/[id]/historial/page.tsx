@@ -2,6 +2,7 @@
 
 // ⭐ Histórico de convocatorias — mismo sistema que el resto de la app.
 
+import { conPuntos } from '@/lib/niveles';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth';
@@ -68,7 +69,7 @@ export default function HistoricoPage() {
                     {activa && !esActual && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: 'var(--hx-dcfce7)', color: 'var(--hx-15803d)' }}>Activa</span>}
                   </div>
                   <div style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 2 }}>
-                    {c.plazas ? `${Number(c.plazas).toLocaleString('es-ES')} plazas` : 'Plazas sin publicar'}
+                    {c.plazas ? `${conPuntos(Number(c.plazas))} plazas` : 'Plazas sin publicar'}
                     {c.estado === 'cerrada' ? ' · Cerrada' : ''}
                   </div>
                 </div>

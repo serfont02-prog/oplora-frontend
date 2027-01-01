@@ -11,7 +11,7 @@ export function PaginaLegal({ titulo, children }: { titulo: string; children: Re
     <div style={{ minHeight: '100vh', background: BG_NEUTRAL, padding: '24px 16px 48px' }}>
       <div style={{ maxWidth: 760, margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 18 }}>
-          <Link href="/app/dashboard" aria-label="Ir a OPLORA"><LogoOplora alto={34} /></Link>
+          <Link href="/" aria-label="Ir a OPLORA"><LogoOplora alto={34} /></Link>
           <Link href="/legal" style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-azul)', textDecoration: 'none' }}>
             Información legal
           </Link>

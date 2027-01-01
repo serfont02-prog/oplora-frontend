@@ -1,5 +1,6 @@
 'use client';
 
+import { conPuntos } from '@/lib/niveles';
 import { useSearchParams, useParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth';
@@ -175,7 +176,7 @@ const esLaMia = convocatoria.id === convocatoriaActivaId;
         {/* Datos generales */}
         <div style={{ background: 'var(--c-superficie)', borderRadius: 18, boxShadow: SOMBRA, padding: 16, marginBottom: 12 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {!!convocatoria.plazas && <Fila label="Plazas" valor={convocatoria.plazas} />}
+            {!!convocatoria.plazas && <Fila label="Plazas" valor={conPuntos(convocatoria.plazas)} />}
             {convocatoria.turno && <Fila label="Turno" valor={LABEL_TURNO[convocatoria.turno] ?? convocatoria.turno} />}
             {convocatoria.fechaConvocatoria && <Fila label="Fecha de convocatoria" valor={formatearFecha(convocatoria.fechaConvocatoria)} />}
             {convocatoria.fechaExamen && <Fila label="Fecha de examen" valor={formatearFecha(convocatoria.fechaExamen)} />}
@@ -195,10 +196,10 @@ const esLaMia = convocatoria.id === convocatoriaActivaId;
           <div style={{ background: 'var(--c-superficie)', borderRadius: 18, boxShadow: SOMBRA, padding: 16, marginBottom: 12 }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: TEXT_PRIMARY, marginBottom: 10 }}>Desglose de plazas</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {convocatoria.plazasDesglose.libres && <Fila label="Libres" valor={convocatoria.plazasDesglose.libres} />}
-              {convocatoria.plazasDesglose.promocionInterna && <Fila label="Promoción interna" valor={convocatoria.plazasDesglose.promocionInterna} />}
-              {convocatoria.plazasDesglose.militares && <Fila label="Militares" valor={convocatoria.plazasDesglose.militares} />}
-              {convocatoria.plazasDesglose.discapacidad && <Fila label="Discapacidad" valor={convocatoria.plazasDesglose.discapacidad} />}
+              {convocatoria.plazasDesglose.libres && <Fila label="Libres" valor={conPuntos(convocatoria.plazasDesglose.libres)} />}
+              {convocatoria.plazasDesglose.promocionInterna && <Fila label="Promoción interna" valor={conPuntos(convocatoria.plazasDesglose.promocionInterna)} />}
+              {convocatoria.plazasDesglose.militares && <Fila label="Militares" valor={conPuntos(convocatoria.plazasDesglose.militares)} />}
+              {convocatoria.plazasDesglose.discapacidad && <Fila label="Discapacidad" valor={conPuntos(convocatoria.plazasDesglose.discapacidad)} />}
             </div>
           </div>
         )}
@@ -231,7 +232,7 @@ const esLaMia = convocatoria.id === convocatoriaActivaId;
                         {examenesDelEjercicio.map((ex: any) => (
                         <div key={ex.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                             <div style={{ fontSize: 10, color: TEXT_SECONDARY, minWidth: 0 }}>
-                            {ex.nombre} · {ex.anyo}{ex.mes ? ` (${ex.mes})` : ''}
+                            {ex.nombre}{String(ex.nombre ?? '').includes(String(ex.anyo)) ? '' : ` · ${ex.anyo}`}{ex.mes ? ` (${ex.mes})` : ''}
                             {ex.totalPreguntas > 0 && <span style={{ color: TEXT_MUTED }}> · {ex.totalPreguntas} preg.</span>}
                             </div>
                             <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>

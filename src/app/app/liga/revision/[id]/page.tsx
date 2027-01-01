@@ -49,7 +49,7 @@ export default function RevisionJornadaPage() {
   const j = data?.jornada;
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--c-bg-neutral)', paddingBottom: 40 }}>
+    <div style={{ minHeight: '100vh', background: 'var(--c-bg-retos)', paddingBottom: 40 }}>
       <div style={{ maxWidth: 560, margin: '0 auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: 14 }}>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>

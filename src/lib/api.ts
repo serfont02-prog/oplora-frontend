@@ -44,6 +44,15 @@
       // ⭐ «Esto es de OPLORA»: si el servidor dice que hace falta suscripción (acabada la prueba,
       // solo el Tema 1), se abre la hoja de planes. Una petición puede pedir que no se abra
       // (sinHojaSuscripcion) si su pantalla ya lo explica.
+      // ⭐ Avisos automáticos del servidor en inglés («Internal server error», «Forbidden resource»…): se
+      // quitan para que cada pantalla enseñe el suyo en español
+      const enIngles = error?.response?.data?.message;
+      if (typeof enIngles === 'string' && /^(internal server error|forbidden|unauthorized$|not found$|bad request|cannot (get|post|patch|put|delete) |unexpected |validation failed)/i.test(enIngles)) {
+        error.response.data = { ...error.response.data, message: undefined };
+      }
+      if (error?.response && (status === 413 || /^(file too large|request entity too large)/i.test(String(enIngles ?? '')))) {
+        error.response.data = { message: 'El archivo pesa demasiado.' };
+      }
       if (status === 429 && error.response) {
         // ⭐ Antes salía «ThrottlerException: Too Many Requests»
         error.response.data = { message: 'Demasiados intentos seguidos. Espera un minuto y vuelve a probar.' };

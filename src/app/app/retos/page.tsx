@@ -14,6 +14,7 @@ import { AvatarPerfil } from '@/components/AvatarUsuarioPerfil';
 import { IconoModalidad } from '@/components/psicotecnicos/iconos';
 import { ModalInvitar } from '@/components/invitar/FormInvitar';
 import { OploRedondo } from '@/components/OploRedondo';
+import { nombrePsico } from '@/lib/psicotecnicos';
 import TarjetaLiga from '@/components/liga/TarjetaLiga';
 import { CopaEnAvatar } from '@/components/liga/ligaUtils';
 
@@ -156,9 +157,7 @@ function descripcionReto(reto: any): string {
   const tipo = esFC ? 'Flashcards' : esPsico ? 'Psicotécnico' : 'Test';
   const n = esFC ? reto?.totalFC : esPsico ? reto?.totalPreguntas : reto?.preguntas?.length;
   const cantidad = n != null ? `${n} ${esFC ? 'tarjetas' : 'preguntas'}` : null;
-  const modalidadPsico = reto?.tipoPsico
-    ? String(reto.tipoPsico).replace(/_/g, ' ').replace(/^./, (c: string) => c.toUpperCase())
-    : null;
+  const modalidadPsico = nombrePsico(reto?.tipoPsico);
   const ambito = esPsico
     ? modalidadPsico
     : (reto?.tema?.titulo ? `Tema ${reto.tema.numero}` : 'Oposición');
@@ -603,6 +602,7 @@ const oposicionId = usuario?.oposicionActiva?.id;
             </div>
             <button
               onClick={() => router.push('/app/perfil')}
+              aria-label="Mi perfil"
               style={{ width: 44, height: 44, borderRadius: '50%', border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', overflow: 'visible', flexShrink: 0 }}
             >
               <AvatarPerfil usuario={usuario} size={44} />
@@ -1299,7 +1299,7 @@ const oposicionId = usuario?.oposicionActiva?.id;
                 {ambosCompletados && !empate && !yoGane && !revanchaAbierta && (
                   <button
                     onClick={() => setRevanchaAbierta(true)}
-                    style={{ width: '100%', padding: 13, background: COLOR_RETOS, color: 'white', border: 'none', borderRadius: 14, fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
+                    style={{ width: '100%', padding: 13, background: COLOR_RETOS, color: 'var(--c-sobre-color)', border: 'none', borderRadius: 14, fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
                   >
                     <RotateCcw size={16} /> Pedir la revancha
                   </button>

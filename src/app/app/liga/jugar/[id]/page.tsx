@@ -253,7 +253,7 @@ export default function JugarJornadaPage() {
   const segundos = (restante ?? 0) % 60;
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--c-bg-neutral)' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--c-bg-retos)' }}>
       <div style={{ maxWidth: 560, margin: '0 auto', padding: '1rem 1.25rem 11rem', display: 'flex', flexDirection: 'column', gap: 14 }}>
 
         {/* Barra superior */}
@@ -447,7 +447,7 @@ export default function JugarJornadaPage() {
 
 function Centro({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--c-bg-neutral)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.25rem' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--c-bg-retos)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.25rem' }}>
       <div style={{ maxWidth: 400, width: '100%', textAlign: 'center' }}>{children}</div>
     </div>
   );

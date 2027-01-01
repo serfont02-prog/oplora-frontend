@@ -15,6 +15,11 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const token = request.cookies.get('token')?.value;
 
+  // ⭐ La portada es para quien no ha entrado: con la sesión abierta se va directo a Inicio
+  if (pathname === '/') {
+    return token ? NextResponse.redirect(new URL('/app/dashboard', request.url)) : NextResponse.next();
+  }
+
   const rutasPublicas = [
     '/app/login',
     '/app/registro',
@@ -42,5 +47,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/app/:path*'],
+  matcher: ['/', '/admin/:path*', '/app/:path*'],
 };

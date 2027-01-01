@@ -9,6 +9,7 @@
 //  · Las nuevas se empiezan desde cada tema, eligiendo cuántas. Si ese día se pasan de 15, se
 //    avisa (no se bloquea): cada nueva vuelve al día siguiente y el trabajo se amontona.
 
+import { conPuntos } from '@/lib/niveles';
 import { useAcceso, temaBloqueado, pedirSuscripcion } from '@/lib/acceso';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -61,7 +62,7 @@ function CirculoDato({ valor, porcentaje, color, label, sub }: { valor: string; 
         <div style={{ position: 'absolute', inset: 6 }}>
           <Donut porcentaje={porcentaje} color={color} size={D - 12} grosor={6} />
         </div>
-        <span style={{ position: 'relative', fontSize: 16, fontWeight: 800, color: TEXT_PRIMARY }}>{valor}</span>
+        <span style={{ position: 'relative', fontSize: valor.length > 4 ? 13 : 16, fontWeight: 800, color: TEXT_PRIMARY }}>{valor}</span>
       </div>
       <span style={{ fontSize: 12, color: TEXT_PRIMARY, fontWeight: 600, textAlign: 'center', lineHeight: 1.2 }}>{label}</span>
       <span style={{ fontSize: 10, color: TEXT_MUTED, marginTop: -3, textAlign: 'center' }}>{sub}</span>
@@ -245,14 +246,14 @@ function Flashcards() {
           <section>
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12, padding: '0 4px' }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: TEXT_SECONDARY }}>Mi progreso</span>
-              <span style={{ fontSize: 11, color: TEXT_MUTED }}>{totalFC.toLocaleString('es-ES')} flashcards en total</span>
+              <span style={{ fontSize: 11, color: TEXT_MUTED }}>{conPuntos(totalFC)} flashcards en total</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
-              <CirculoDato valor={`${pct(dominadas)}%`} porcentaje={pct(dominadas)} color={COLOR_FC} label="Dominadas" sub={`${dominadas.toLocaleString('es-ES')} tarjetas`} />
-              <CirculoDato valor={dudosas.toLocaleString('es-ES')} porcentaje={pct(dudosas)} color={COLOR_DUDOSA} label="Dudosas" sub="En camino" />
+              <CirculoDato valor={`${pct(dominadas)}%`} porcentaje={pct(dominadas)} color={COLOR_FC} label="Dominadas" sub={`${conPuntos(dominadas)} tarjetas`} />
+              <CirculoDato valor={conPuntos(dudosas)} porcentaje={pct(dudosas)} color={COLOR_DUDOSA} label="Dudosas" sub="En camino" />
               {/* ⭐ Faltaban: los círculos no sumaban el total */}
-              <CirculoDato valor={falladas.toLocaleString('es-ES')} porcentaje={pct(falladas)} color="var(--hx-dc2626)" label="Falladas" sub="Vuelven pronto" />
-              <CirculoDato valor={sinVer.toLocaleString('es-ES')} porcentaje={pct(sinVer)} color="var(--hx-94a3b8)" label="Sin ver" sub="Por estrenar" />
+              <CirculoDato valor={conPuntos(falladas)} porcentaje={pct(falladas)} color="var(--hx-dc2626)" label="Falladas" sub="Vuelven pronto" />
+              <CirculoDato valor={conPuntos(sinVer)} porcentaje={pct(sinVer)} color="var(--hx-94a3b8)" label="Sin ver" sub="Por estrenar" />
             </div>
           </section>
         )}
@@ -367,7 +368,7 @@ function FichaTema({ tema, resumen, nuevasHoy, restantesHoy, onCerrar, onIr, url
 
   const dato = (valor: number, label: string, color: string) => (
     <div style={{ flex: 1, textAlign: 'center', padding: '10px 4px', background: 'var(--c-superficie-2, var(--hx-f8f9fa))', borderRadius: 12 }}>
-      <div style={{ fontSize: 18, fontWeight: 800, color }}>{valor.toLocaleString('es-ES')}</div>
+      <div style={{ fontSize: 18, fontWeight: 800, color }}>{conPuntos(valor)}</div>
       <div style={{ fontSize: 10.5, color: TEXT_MUTED, marginTop: 1 }}>{label}</div>
     </div>
   );

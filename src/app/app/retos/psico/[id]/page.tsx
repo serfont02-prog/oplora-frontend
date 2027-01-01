@@ -6,6 +6,7 @@
 //   hasta pasar a la siguiente. Antes cada respuesta se fijaba al tocarla y se veía la solución.
 // - Al terminar, el resultado de Practicar: acierto, cifras, el duelo y la revisión de respuestas.
 
+import { nombrePsico } from '@/lib/psicotecnicos';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -25,7 +26,7 @@ const SOMBRA = 'var(--c-sombra)';
 const COLOR_PSICO = 'var(--hx-4f46e5)';
 const COLOR_PSICO_BG = 'var(--hx-e0e7ff)';
 
-const nombreModalidad = (t?: string) => (t ? String(t).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : 'Psicotécnico');
+const nombreModalidad = (t?: string) => nombrePsico(t) ?? 'Psicotécnico';
 
 function Cabecera({ titulo, sub, onVolver }: { titulo: string; sub?: string; onVolver: () => void }) {
   return (
@@ -397,7 +398,7 @@ export default function RetoPsicoDetallePage() {
             <button
               onClick={() => revancha.mutate()}
               disabled={revancha.isPending}
-              style={{ width: '100%', padding: 14, background: COLOR_PSICO, color: 'white', border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, opacity: revancha.isPending ? 0.7 : 1 }}
+              style={{ width: '100%', padding: 14, background: COLOR_PSICO, color: 'var(--c-sobre-color)', border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, opacity: revancha.isPending ? 0.7 : 1 }}
             >
               <RotateCcw size={16} /> {revancha.isPending ? 'Enviando…' : 'Pedir la revancha'}
             </button>

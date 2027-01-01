@@ -15,7 +15,7 @@ const SUSCRIPCION_COLORS: Record<string, { bg: string; color: string; label: str
 
 
 const NIVEL_COLOR: Record<number, string> = {
-  1: '#9ca3af', 2: '#3b82f6', 3: '#f97316', 4: '#8b5cf6', 5: '#eab308',
+  1: '#9ca3af', 2: '#3b82f6', 3: '#f97316', 4: '#8b5cf6', 5: '#ef4444', 6: '#0ea5e9', 7: '#eab308',
 };
 
 export default function EstadisticasAdminPage() {
@@ -46,7 +46,7 @@ export default function EstadisticasAdminPage() {
   });
 
   if (isLoading) return (
-    <div className="p-6 text-[13px] text-gray-400">Cargando estadísticas...</div>
+    <div style={{ padding: 24, fontSize: 13, color: '#6b7280' }}>Cargando estadísticas...</div>
   );
 
   const tasaConversion = stats?.total > 0
@@ -59,15 +59,15 @@ export default function EstadisticasAdminPage() {
     .slice(0, 10);
 
   return (
-    <div className="flex flex-col h-full overflow-auto">
+    <div>
 
       {/* Header */}
-      <div className="px-6 py-4 border-b border-gray-100 bg-white">
-        <div className="text-[15px] font-medium text-gray-900">Estadísticas</div>
-        <div className="text-[12px] text-gray-400 mt-0.5">Visión global de la plataforma</div>
+      <div style={{ padding: '16px 24px', borderBottom: '1px solid #f3f4f6', background: 'white' }}>
+        <div style={{ fontSize: 15, fontWeight: 600, color: '#111827' }}>Estadísticas</div>
+        <div style={{ fontSize: 12, color: '#6b7280', marginTop: 2 }}>Visión global de la plataforma</div>
       </div>
 
-      <div className="p-6">
+      <div style={{ padding: 24 }}>
 
         {/* Métricas principales */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '1.5rem' }}>

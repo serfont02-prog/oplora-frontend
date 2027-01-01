@@ -50,7 +50,7 @@ export function PantallaAuth({
 
       <div style={{ position: 'relative', width: '100%', maxWidth: 400 }}>
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 22 }}>
-          <LogoOplora alto={44} />
+          <Link href="/" aria-label="Ir a la portada"><LogoOplora alto={44} /></Link>
         </div>
 
         <main style={{ background: 'var(--c-superficie)', borderRadius: 24, boxShadow: SOMBRA, padding: '26px 22px 24px' }}>

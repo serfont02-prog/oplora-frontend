@@ -1,5 +1,6 @@
 'use client';
 
+import { conPuntos } from '@/lib/niveles';
 import { useState  } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -584,7 +585,7 @@ const titulo = paso === 'tipo' ? 'Elige el tipo de test'
       <Info size={13} style={{ flexShrink: 0 }} />
       {pideMasDeLasQueHay
         ? `Solo hay ${disponibles} preguntas para esta selección: el test tendrá ${disponibles}.`
-        : `Hay ${disponibles.toLocaleString('es-ES')} preguntas disponibles para esta selección.`}
+        : `Hay ${conPuntos(disponibles)} preguntas disponibles para esta selección.`}
     </div>
   )}
 

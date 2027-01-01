@@ -12,7 +12,8 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { getOploUrl } from '@/lib/oplo';
 import { OploRedondo } from '@/components/OploRedondo';
-import { NIVELES, conPuntos, rangoNivel } from '@/lib/niveles';
+import { conPuntos, rangoNivel } from '@/lib/niveles';
+import { useNiveles } from '@/lib/useNiveles';
 import { useMiLiga } from '@/components/liga/TarjetaLiga';
 import { CopaEnAvatar, CopaBadge, COLOR_LIGA, BG_LIGA, nombreMes } from '@/components/liga/ligaUtils';
 import {
@@ -98,13 +99,15 @@ export default function PerfilPage() {
   const inputCamara = useRef<HTMLInputElement>(null);
   const { data: temarioPapel } = useTemarioPapel(usuario?.oposicionActiva?.id);
 
+  const niveles = useNiveles();
+
   if (!usuario) return null;
 
   const nivel = usuario.oposicionActiva?.nivel ?? 1;
   const puntos = usuario.oposicionActiva?.puntos ?? 0;
   const racha = usuario.rachaActual ?? 0;
-  const nivelActual = NIVELES.find((n) => n.nivel === nivel) ?? NIVELES[0];
-  const nivelSiguiente = NIVELES.find((n) => n.nivel === nivel + 1);
+  const nivelActual = niveles.find((n) => n.nivel === nivel) ?? niveles[0];
+  const nivelSiguiente = niveles.find((n) => n.nivel === nivel + 1);
   const porcentaje = nivelSiguiente
     ? Math.max(0, Math.min(100, Math.round(((puntos - nivelActual.puntosMin) / (nivelSiguiente.puntosMin - nivelActual.puntosMin)) * 100)))
     : 100;
@@ -248,18 +251,18 @@ export default function PerfilPage() {
             </button>
             {verNiveles && (
               <div style={{ borderTop: `1px solid ${BORDER}` }}>
-                {NIVELES.map((n, i) => {
+                {niveles.map((n, i) => {
                   const conseguido = nivel >= n.nivel;
                   const esActual = nivel === n.nivel;
                   return (
-                    <div key={n.nivel} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderBottom: i < NIVELES.length - 1 ? `1px solid ${BORDER}` : 'none', background: esActual ? 'var(--hx-f5f8ff)' : 'transparent' }}>
+                    <div key={n.nivel} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderBottom: i < niveles.length - 1 ? `1px solid ${BORDER}` : 'none', background: esActual ? 'var(--hx-f5f8ff)' : 'transparent' }}>
                       <img src={getOploUrl(n.nivel)} alt="" style={{ width: 40, height: 40, objectFit: 'contain', borderRadius: 8, opacity: conseguido ? 1 : 0.35, flexShrink: 0 }} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 700, color: conseguido ? TEXT_PRIMARY : TEXT_MUTED }}>{n.nivel}. {n.nombre}</div>
                         <div style={{ fontSize: 11, color: TEXT_MUTED }}>{rangoNivel(n)}</div>
                       </div>
                       {esActual
-                        ? <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: AZUL, color: 'white' }}>Actual</span>
+                        ? <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: AZUL, color: 'var(--c-sobre-color)' }}>Actual</span>
                         : conseguido ? <Check size={16} color="var(--hx-16a34a)" /> : <Lock size={14} color="var(--hx-c4c9d2)" />}
                     </div>
                   );
@@ -293,7 +296,7 @@ export default function PerfilPage() {
           />
           <Fila
             Icon={KeyRound} color="var(--hx-7c3aed)" bg="var(--hx-f3f0fc)"
-            titulo="Cambiar contraseña" sub="Se cerrará la sesión en tus otros dispositivos"
+            titulo="Cambiar contraseña" sub="Cerrará tus otras sesiones"
             onClick={() => setModalPassword(true)}
             ultima={usuario.rol !== 'admin'}
           />
