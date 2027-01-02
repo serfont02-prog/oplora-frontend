@@ -10,7 +10,7 @@ export default function AvisoLegalPage() {
       <Apartado titulo="1. Titular">
         <P>En cumplimiento del artículo 10 de la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico (LSSI), te informamos de que {NOMBRE_SERVICIO} ({WEB}) es un servicio de:</P>
         <Lista>
-          <Li><b>Titular:</b> {TITULAR.nombre}, profesional autónomo</Li>
+          <Li><b>Titular:</b> {TITULAR.nombre}</Li>
           <Li><b>NIF:</b> {TITULAR.nif}</Li>
           <Li><b>Domicilio:</b> {TITULAR.domicilio}</Li>
           <Li><b>Email:</b> {TITULAR.email}</Li>

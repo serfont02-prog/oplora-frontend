@@ -15,6 +15,8 @@ export interface Acceso {
   motivo: MotivoAcceso;
   accesoHasta: string | null;
   pruebaHasta: string | null;
+  /** Fin del lanzamiento gratuito mientras dura (no se puede pagar); si no, null. */
+  lanzamientoHasta?: string | null;
   renovacionAutomatica: boolean;
   temaGratis: number;
 }
@@ -46,6 +48,9 @@ export function diasHasta(fecha: string | null | undefined): number {
   if (!fecha) return 0;
   return Math.max(0, Math.ceil((new Date(fecha).getTime() - Date.now()) / 86400000));
 }
+
+/** «31 de enero», en hora de España. */
+export const diaYMes = (f: string) => new Date(f).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long' });
 
 /** Abre la hoja «Esto es de OPLORA» desde cualquier pantalla. */
 export function pedirSuscripcion(motivo: 'requiere_suscripcion' | 'tema_bloqueado' = 'requiere_suscripcion', mensaje?: string) {

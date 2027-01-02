@@ -5,6 +5,7 @@ import PreguntaPrueba from '@/components/portada/PreguntaPrueba';
 import { NIVELES } from '@/lib/niveles';
 import { getOploUrl } from '@/lib/oplo';
 import { PAGINAS_LEGALES } from '@/lib/legal';
+import { diaFinLanzamiento } from '@/lib/lanzamiento';
 import VideoPresentacion from '@/components/portada/VideoPresentacion';
 import { INSTAGRAM, YOUTUBE, VIDEO_PRESENTACION, idVideo } from '@/lib/redes';
 import s from '@/components/portada/portada.module.css';
@@ -13,14 +14,22 @@ import s from '@/components/portada/portada.module.css';
 // Los precios son los de backend/src/pago/planes.ts: si cambian allí, hay que cambiarlos también aquí
 // y en app/app/suscripciones/page.tsx.
 
-const DESCRIPCION = 'Temario, leyes, test, flashcards y simulacros para preparar Policía Nacional y Administrativo del Estado. Pruébalo 5 días gratis, sin tarjeta.';
+// Durante el lanzamiento gratuito cambian los botones, el bloque de precios y dos preguntas (lib/lanzamiento.ts).
 
-export const metadata: Metadata = {
-  title: { absolute: 'Oplora · Prepara tu oposición' },
-  description: DESCRIPCION,
-  alternates: { canonical: '/' },
-  openGraph: { type: 'website', locale: 'es_ES', siteName: 'Oplora', url: '/', title: 'Oplora · Prepara tu oposición', description: DESCRIPCION },
-};
+const DESCRIPCION = 'Temario, leyes, test, flashcards y simulacros para preparar Policía Nacional y Administrativo del Estado.';
+
+export const revalidate = 600;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const gratisHasta = await diaFinLanzamiento();
+  const description = `${DESCRIPCION} ${gratisHasta ? `Gratis hasta el ${gratisHasta}` : 'Pruébalo 5 días gratis'}, sin tarjeta.`;
+  return {
+    title: { absolute: 'Oplora · Prepara tu oposición' },
+    description,
+    alternates: { canonical: '/' },
+    openGraph: { type: 'website', locale: 'es_ES', siteName: 'Oplora', url: '/', title: 'Oplora · Prepara tu oposición', description },
+  };
+}
 
 const OPOSICIONES = [
   {
@@ -68,16 +77,27 @@ const PLANES = [
   { nombre: '12 meses', precio: '79,95 €', detalle: 'Sale a 6,66 € al mes', mejor: true },
 ];
 
-const DUDAS = [
+const DUDAS_PAGO = [
   ['¿Qué pasa cuando acaban los 5 días?', 'No se te cobra nada, porque no pedimos tarjeta. Tu cuenta y tu progreso se quedan, y el Tema 1 de tu oposición sigue siendo gratis.'],
   ['¿Se renueva sola?', 'Los pagos de 1, 6 y 12 meses, no: te avisamos en la app antes de que terminen. Si prefieres olvidarte, hay una opción mensual de 9,95 € que se renueva con tarjeta y se cancela cuando quieras.'],
+];
+
+const DUDAS = [
   ['¿Cómo os enteráis de los cambios de ley?', 'Revisamos el BOE y actualizamos el temario, los test y las flashcards. Cuando cambia una ley de tu temario, te avisamos en la app.'],
   ['¿Las preguntas son de exámenes oficiales?', 'Las hay de los dos tipos: preguntas nuestras, hechas a partir de las leyes y del temario, y exámenes oficiales de convocatorias anteriores.'],
   ['¿Tengo que descargar algo?', 'No. Oplora funciona en el navegador del móvil, de la tableta y del ordenador, con la misma cuenta. Todavía no está en Google Play ni en el App Store.'],
 ];
 
-export default function Portada() {
+export default async function Portada() {
   const video = idVideo(VIDEO_PRESENTACION);
+  const gratisHasta = await diaFinLanzamiento();
+  const boton = gratisHasta ? 'Empezar gratis' : 'Probar 5 días gratis';
+  const dudas = [
+    ...(gratisHasta
+      ? [[`¿Qué pasa después del ${gratisHasta}?`, 'No se te cobra nada, porque no pedimos tarjeta. Tu cuenta y tu progreso se quedan, y el Tema 1 de tu oposición sigue siendo gratis. Para seguir con todo lo demás habrá planes desde 6,66 € al mes.']]
+      : DUDAS_PAGO),
+    ...DUDAS,
+  ];
   return (
     <div className={s.pagina}>
       <header className={s.cabecera}>
@@ -93,8 +113,8 @@ export default function Portada() {
           <div>
             <h1>Todo lo que entra en tu oposición, en una sola app</h1>
             <p className={s.entradilla}>Temario, leyes, test, flashcards y simulacros, conectados entre sí. Para Policía Nacional y Administrativo del Estado.</p>
-            <Link href="/app/registro" className={s.boton}>Probar 5 días gratis</Link>
-            <p className={s.letraPequena}>Sin tarjeta. Tardas un minuto en empezar.</p>
+            <Link href="/app/registro" className={s.boton}>{boton}</Link>
+            <p className={s.letraPequena}>{gratisHasta ? <><b>Gratis hasta el {gratisHasta}.</b> Sin tarjeta.</> : 'Sin tarjeta. Tardas un minuto en empezar.'}</p>
           </div>
           <PreguntaPrueba />
         </section>
@@ -145,20 +165,29 @@ export default function Portada() {
         </section>
 
         <section className={s.bloque} aria-labelledby="precio" id="precio-seccion">
-          <h2 id="precio">Todo incluido. Tú eliges el tiempo</h2>
-          <p className={s.subtitulo}>Precio de lanzamiento, con IVA. Pagas con tarjeta o Bizum y no se renueva solo.</p>
-          <div className={s.planes}>
-            {PLANES.map((p) => (
-              <div key={p.nombre} className={`${s.plan} ${p.mejor ? s.planMejor : ''}`}>
-                <p className={s.planNombre}>{p.nombre}{p.mejor && <span>Mejor precio</span>}</p>
-                <p className={s.planPrecio}>{p.precio}</p>
-                <p className={s.planDetalle}>{p.detalle}</p>
+          {gratisHasta ? (
+            <>
+              <h2 id="precio">Todo gratis hasta el {gratisHasta}</h2>
+              <p className={s.subtitulo}>Estamos de lanzamiento. Tienes el temario completo, los test, los simulacros y la Liga, sin límites y sin dar tu tarjeta.</p>
+            </>
+          ) : (
+            <>
+              <h2 id="precio">Todo incluido. Tú eliges el tiempo</h2>
+              <p className={s.subtitulo}>Precio de lanzamiento, con IVA. Pagas con tarjeta o Bizum y no se renueva solo.</p>
+              <div className={s.planes}>
+                {PLANES.map((p) => (
+                  <div key={p.nombre} className={`${s.plan} ${p.mejor ? s.planMejor : ''}`}>
+                    <p className={s.planNombre}>{p.nombre}{p.mejor && <span>Mejor precio</span>}</p>
+                    <p className={s.planPrecio}>{p.precio}</p>
+                    <p className={s.planDetalle}>{p.detalle}</p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          )}
           <div className={s.centrado}>
-            <Link href="/app/registro" className={s.boton}>Probar 5 días gratis</Link>
-            <p className={s.letraPequena}>Primero lo pruebas. Si te convence, eliges.</p>
+            <Link href="/app/registro" className={s.boton}>{boton}</Link>
+            <p className={s.letraPequena}>{gratisHasta ? 'Pruébala y cuéntanos qué mejorarías.' : 'Primero lo pruebas. Si te convence, eliges.'}</p>
           </div>
         </section>
 
@@ -179,7 +208,7 @@ export default function Portada() {
         <section className={s.bloque} aria-labelledby="dudas">
           <h2 id="dudas">Preguntas frecuentes</h2>
           <div className={s.dudas}>
-            {DUDAS.map(([p, r]) => (
+            {dudas.map(([p, r]) => (
               <details key={p}>
                 <summary>{p}</summary>
                 <p>{r}</p>

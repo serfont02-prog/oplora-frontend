@@ -27,6 +27,7 @@ export default function CondicionesPage() {
 
       <Apartado titulo="3. Prueba gratuita y acceso gratis">
         <P>Al registrarte tienes <b>5 días de prueba con acceso a todo</b>, sin tarjeta y sin compromiso. Cuando termina, si no contratas un plan, sigues teniendo gratis el Tema 1 de tu oposición (temario, tests y flashcards de ese tema). El resto queda bloqueado hasta que contrates un plan.</P>
+        <P><b>Lanzamiento gratuito.</b> Mientras la web y la aplicación anuncien que {NOMBRE_SERVICIO} es gratis hasta una fecha, todas las cuentas tienen acceso a todo hasta ese día y no se puede contratar ningún plan. Cuando termina no se cobra nada: se aplica lo dicho en el párrafo anterior. Si te registraste hace menos de 5 días, conservas los que te falten de prueba.</P>
       </Apartado>
 
       <Apartado titulo="4. Planes y precios">

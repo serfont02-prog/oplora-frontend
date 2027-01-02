@@ -12,7 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, Crown, ShieldCheck, RefreshCw, Sparkles, CheckCircle2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useAcceso, diasHasta, TEMA_GRATIS } from '@/lib/acceso';
+import { useAcceso, diasHasta, diaYMes, TEMA_GRATIS } from '@/lib/acceso';
 import { FooterNavegacion } from '@/components/ui/FooterNavegacion';
 import { ConfirmacionInferior } from '@/components/test/SalirTest';
 import AvisoEmail from '@/components/ui/AvisoEmail';
@@ -49,7 +49,7 @@ function Suscripciones() {
   const searchParams = useSearchParams();
   const qc = useQueryClient();
   const { usuario, cargando } = useAuth();
-  const { acceso, refetch } = useAcceso(!!usuario);
+  const { acceso, cargando: cargandoAcceso, refetch } = useAcceso(!!usuario);
   const [elegido, setElegido] = useState<IdPlan>('anual');
   const [prontoAbierto, setProntoAbierto] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -132,6 +132,9 @@ function Suscripciones() {
 
   const motivo = acceso?.motivo;
   const diasPrueba = diasHasta(acceso?.pruebaHasta);
+  // ⭐ Lanzamiento gratuito: no se puede pagar (el servidor tampoco deja). El admin sí ve los planes, para probar.
+  const lanzamiento = motivo !== 'admin' && !!acceso?.lanzamientoHasta;
+  const verPago = !lanzamiento && !cargandoAcceso;
 
   return (
     <div style={{ minHeight: '100vh', background: BG_NEUTRAL, paddingBottom: 110 }}>
@@ -165,7 +168,7 @@ function Suscripciones() {
           </div>
           <div style={{ fontSize: 21, fontWeight: 800, marginTop: 8, lineHeight: 1.25 }}>
             {motivo === 'pago' && 'Tienes OPLORA activo'}
-            {motivo === 'prueba' && (diasPrueba <= 1 ? 'Tu prueba termina hoy' : `Te quedan ${diasPrueba} días de prueba`)}
+            {motivo === 'prueba' && (lanzamiento ? `Gratis hasta el ${diaYMes(acceso!.pruebaHasta!)}` : diasPrueba <= 1 ? 'Tu prueba termina hoy' : `Te quedan ${diasPrueba} días de prueba`)}
             {(motivo === 'regalo' || motivo === 'admin') && 'Tienes acceso completo'}
             {motivo === 'gratis' && 'Tu prueba ha terminado'}
             {!motivo && 'Todo para aprobar, en una app'}
@@ -174,7 +177,7 @@ function Suscripciones() {
             {motivo === 'pago' && (acceso?.renovacionAutomatica
               ? `Se renueva cada mes. Próximo cobro alrededor del ${fechaLarga(acceso?.accesoHasta)}.`
               : `Hasta el ${fechaLarga(acceso?.accesoHasta)}. No se renueva sola: te avisaremos antes.`)}
-            {motivo === 'prueba' && `Tienes todo desbloqueado hasta el ${fechaLarga(acceso?.pruebaHasta)}. Sin tarjeta y sin compromiso.`}
+            {motivo === 'prueba' && (lanzamiento ? 'Estamos de lanzamiento: tienes todo desbloqueado, sin tarjeta y sin compromiso.' : `Tienes todo desbloqueado hasta el ${fechaLarga(acceso?.pruebaHasta)}. Sin tarjeta y sin compromiso.`)}
             {motivo === 'gratis' && `Sigues teniendo gratis el Tema ${TEMA_GRATIS} de tu oposición. Con OPLORA, todo lo demás.`}
           </div>
           {motivo === 'pago' && acceso?.renovacionAutomatica && (
@@ -189,9 +192,9 @@ function Suscripciones() {
         <div style={{ background: 'var(--c-superficie)', borderRadius: 18, boxShadow: SOMBRA, padding: '16px 16px 14px', marginBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
             <div style={{ fontSize: 15, fontWeight: 800, color: TEXT_PRIMARY }}>Todo incluido, sin límites</div>
-            <span style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--c-azul)', background: 'var(--c-azul-bg)', borderRadius: 999, padding: '3px 8px', whiteSpace: 'nowrap' }}>
+            {verPago && <span style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--c-azul)', background: 'var(--c-azul-bg)', borderRadius: 999, padding: '3px 8px', whiteSpace: 'nowrap' }}>
               Precio de lanzamiento
-            </span>
+            </span>}
           </div>
           {INCLUIDO.map((t) => (
             <div key={t} style={{ display: 'flex', alignItems: 'flex-start', gap: 9, fontSize: 13.5, color: TEXT_PRIMARY, padding: '5px 0', lineHeight: 1.4 }}>
@@ -199,19 +202,29 @@ function Suscripciones() {
             </div>
           ))}
           {/* ⭐ Precio de lanzamiento: que quede claro que no cambia durante la suscripción */}
-          <div style={{ display: 'flex', gap: 10, marginTop: 12, padding: '11px 12px', borderRadius: 12, background: 'var(--c-azul-bg)' }}>
+          {verPago && <div style={{ display: 'flex', gap: 10, marginTop: 12, padding: '11px 12px', borderRadius: 12, background: 'var(--c-azul-bg)' }}>
             <ShieldCheck size={17} color="var(--c-azul)" style={{ flexShrink: 0, marginTop: 1 }} />
             <div style={{ fontSize: 12.5, color: TEXT_PRIMARY, lineHeight: 1.45 }}>
               <div style={{ fontWeight: 800, marginBottom: 2 }}>Precio de lanzamiento garantizado</div>
               El precio que pagas hoy no cambia mientras dure tu suscripción. Con el mensual automático sigues pagando 9,95 € al mes mientras no lo canceles, aunque el precio suba para quien llegue después.
             </div>
-          </div>
+          </div>}
         </div>
+
+        {lanzamiento && motivo === 'prueba' && (
+          <div style={{ background: 'var(--c-superficie)', borderRadius: 18, boxShadow: SOMBRA, padding: 16, marginBottom: 16 }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: TEXT_PRIMARY }}>¿Y después del {diaYMes(acceso!.pruebaHasta!)}?</div>
+            <div style={{ fontSize: 13.5, color: TEXT_SECONDARY, lineHeight: 1.55, marginTop: 6 }}>
+              No se te cobra nada, porque no tenemos tu tarjeta. Conservas tu cuenta y tu progreso, y el Tema {TEMA_GRATIS} de tu oposición sigue siendo gratis. Para seguir con todo lo demás habrá planes desde 6,66 € al mes.
+            </div>
+          </div>
+        )}
 
         {usuario.emailVerificado === false && (
           <div id="confirmar-email" style={{ marginBottom: 14 }}><AvisoEmail resaltado={faltaEmail} /></div>
         )}
 
+        {verPago && (<>
         {/* Pago único */}
         <div style={{ fontSize: 13, fontWeight: 700, color: TEXT_SECONDARY, margin: '4px 4px 8px' }}>
           {motivo === 'pago' ? 'Añadir más tiempo' : 'Elige tu plan'} · tarjeta o Bizum
@@ -279,6 +292,8 @@ function Suscripciones() {
           </div>
         )}
 
+        </>)}
+
         {error && (
           <div style={{ fontSize: 12.5, color: 'var(--hx-b91c1c)', background: 'var(--hx-fef2f2)', borderRadius: 12, padding: '10px 12px', marginBottom: 14 }}>{error}</div>
         )}
@@ -312,10 +327,10 @@ function Suscripciones() {
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 8, fontSize: 12, color: TEXT_MUTED, lineHeight: 1.5, padding: '0 4px' }}>
+        {verPago && <div style={{ display: 'flex', gap: 8, fontSize: 12, color: TEXT_MUTED, lineHeight: 1.5, padding: '0 4px' }}>
           <Sparkles size={14} style={{ flexShrink: 0, marginTop: 2 }} />
           <span>Los pagos únicos no se renuevan solos: te avisamos 5 días y 1 día antes de que terminen. El pago lo gestiona Stripe: OPLORA no ve ni guarda los datos de tu tarjeta.</span>
-        </div>
+        </div>}
       </div>
 
       <ConfirmacionInferior

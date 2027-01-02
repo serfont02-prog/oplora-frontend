@@ -4,7 +4,7 @@
 // sombra común, títulos suaves, solo iconos lucide y sin emojis. Nivel, puntos y racha aparecen una
 // sola vez (antes salían en la cabecera y otra vez en la tarjeta de progreso).
 
-import { useAcceso, diasHasta } from '@/lib/acceso';
+import { useAcceso, diasHasta, diaYMes } from '@/lib/acceso';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { useRouter } from 'next/navigation';
@@ -117,13 +117,14 @@ export default function PerfilPage() {
     : acceso.motivo === 'admin' ? 'Admin'
     : acceso.motivo === 'pago' ? 'Suscripción activa' // ⭐ antes «OPLORA», poco claro
     : acceso.motivo === 'regalo' ? 'Acceso completo'
-    : acceso.motivo === 'prueba' ? 'Prueba gratuita'
+    : acceso.motivo === 'prueba' ? (acceso.lanzamientoHasta ? 'Gratis, con todo' : 'Prueba gratuita')
     : 'Gratis · Tema 1';
   const accesoGratis = acceso?.motivo === 'gratis';
   const textoAcceso = !acceso ? 'Ver OPLORA'
     : acceso.motivo === 'pago' ? (acceso.renovacionAutomatica
       ? 'Suscripción mensual activa'
       : `Suscripción activa hasta el ${new Date(acceso.accesoHasta!).toLocaleDateString('es-ES')}`)
+    : acceso.motivo === 'prueba' && acceso.lanzamientoHasta ? `Todo gratis hasta el ${diaYMes(acceso.pruebaHasta!)}`
     : acceso.motivo === 'prueba' ? `Prueba gratuita · ${diasHasta(acceso.pruebaHasta) <= 1 ? 'termina hoy' : `quedan ${diasHasta(acceso.pruebaHasta)} días`}`
     : acceso.motivo === 'gratis' ? 'Tema 1 gratis · Ver OPLORA'
     : 'Acceso completo';

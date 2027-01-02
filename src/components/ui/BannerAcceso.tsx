@@ -7,7 +7,7 @@
 import { useRouter } from 'next/navigation';
 import AvisoEmail from '@/components/ui/AvisoEmail';
 import { Crown, ChevronRight } from 'lucide-react';
-import { useAcceso, diasHasta, TEMA_GRATIS } from '@/lib/acceso';
+import { useAcceso, diasHasta, diaYMes, TEMA_GRATIS } from '@/lib/acceso';
 import { TEXT_PRIMARY, TEXT_MUTED, SOMBRA } from '@/styles/tokens';
 
 // Los dos avisos de Inicio: confirmar el email (si falta) y el estado del acceso
@@ -45,6 +45,7 @@ function AvisoAcceso() {
   if (acceso.motivo !== 'prueba' && acceso.motivo !== 'gratis') return null;
   const dias = diasHasta(acceso.pruebaHasta);
   const enPrueba = acceso.motivo === 'prueba';
+  const lanzamiento = enPrueba && !!acceso.lanzamientoHasta && !!acceso.pruebaHasta;
   return (
     <button onClick={() => router.push('/app/suscripciones')}
       style={{
@@ -56,10 +57,10 @@ function AvisoAcceso() {
       </span>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: TEXT_PRIMARY }}>
-          {enPrueba ? (dias <= 1 ? 'Tu prueba gratuita termina hoy' : `Prueba gratuita: te quedan ${dias} días`) : `Tienes gratis el Tema ${TEMA_GRATIS}`}
+          {lanzamiento ? `Oplora es gratis hasta el ${diaYMes(acceso.pruebaHasta!)}` : enPrueba ? (dias <= 1 ? 'Tu prueba gratuita termina hoy' : `Prueba gratuita: te quedan ${dias} días`) : `Tienes gratis el Tema ${TEMA_GRATIS}`}
         </span>
         <span style={{ display: 'block', fontSize: 12, color: TEXT_MUTED, marginTop: 1 }}>
-          {enPrueba ? 'Ahora tienes todo desbloqueado. Sigue con OPLORA desde 6,66 €/mes.' : 'Desbloquea todos los temas, simulacros y la Liga con OPLORA.'}
+          {lanzamiento ? 'Tienes todo desbloqueado, sin tarjeta. No se cobra nada después.' : enPrueba ? 'Ahora tienes todo desbloqueado. Sigue con OPLORA desde 6,66 €/mes.' : 'Desbloquea todos los temas, simulacros y la Liga con OPLORA.'}
         </span>
       </span>
       <ChevronRight size={16} color="var(--c-chevron)" />

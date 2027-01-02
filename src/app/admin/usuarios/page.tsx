@@ -37,6 +37,7 @@ function detalleAcceso(a: any): string {
   if (!a) return '—';
   const f = (d?: string | null) => (d ? new Date(d).toLocaleDateString('es-ES') : '');
   if (a.motivo === 'pago') return `OPLORA de pago hasta el ${f(a.accesoHasta)}${a.renovacionAutomatica ? ' (se renueva solo)' : ''}`;
+  if (a.motivo === 'prueba' && a.lanzamientoHasta) return `Gratis por el lanzamiento, hasta el ${f(a.pruebaHasta)}`;
   if (a.motivo === 'prueba') return `En prueba gratuita hasta el ${f(a.pruebaHasta)}`;
   if (a.motivo === 'regalo') return 'Acceso completo regalado';
   if (a.motivo === 'admin') return 'Administrador (acceso completo)';
